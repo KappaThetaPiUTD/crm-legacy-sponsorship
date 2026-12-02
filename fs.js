@@ -1,62 +1,19 @@
-
-var Promise = require('any-promise')
-var fs
-try {
-  fs = require('graceful-fs')
-} catch(err) {
-  fs = require('fs')
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createDirentFromStats = void 0;
+class DirentFromStats {
+    constructor(name, stats) {
+        this.name = name;
+        this.isBlockDevice = stats.isBlockDevice.bind(stats);
+        this.isCharacterDevice = stats.isCharacterDevice.bind(stats);
+        this.isDirectory = stats.isDirectory.bind(stats);
+        this.isFIFO = stats.isFIFO.bind(stats);
+        this.isFile = stats.isFile.bind(stats);
+        this.isSocket = stats.isSocket.bind(stats);
+        this.isSymbolicLink = stats.isSymbolicLink.bind(stats);
+    }
 }
-
-var api = [
-  'appendFile',
-  'chmod',
-  'chown',
-  'close',
-  'fchmod',
-  'fchown',
-  'fdatasync',
-  'fstat',
-  'fsync',
-  'ftruncate',
-  'futimes',
-  'lchown',
-  'link',
-  'lstat',
-  'mkdir',
-  'open',
-  'read',
-  'readFile',
-  'readdir',
-  'readlink',
-  'realpath',
-  'rename',
-  'rmdir',
-  'stat',
-  'symlink',
-  'truncate',
-  'unlink',
-  'utimes',
-  'write',
-  'writeFile'
-]
-
-typeof fs.access === 'function' && api.push('access')
-typeof fs.copyFile === 'function' && api.push('copyFile')
-typeof fs.mkdtemp === 'function' && api.push('mkdtemp')
-
-require('thenify-all').withCallback(fs, exports, api)
-
-exports.exists = function (filename, callback) {
-  // callback
-  if (typeof callback === 'function') {
-    return fs.stat(filename, function (err) {
-      callback(null, !err);
-    })
-  }
-  // or promise
-  return new Promise(function (resolve) {
-    fs.stat(filename, function (err) {
-      resolve(!err)
-    })
-  })
+function createDirentFromStats(name, stats) {
+    return new DirentFromStats(name, stats);
 }
+exports.createDirentFromStats = createDirentFromStats;
