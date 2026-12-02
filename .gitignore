@@ -28,3 +28,7 @@ playwright-report/
 *.njsproj
 *.sln
 *.sw?
+
+# Keep build output and local secrets out of git
+.vite/
+.env.local
