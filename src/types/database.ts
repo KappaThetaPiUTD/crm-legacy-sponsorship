@@ -1,5 +1,6 @@
-/** Schema contract for the Supabase JS client. Reviewed against the shared-model migration.
- * After deployment, Rishith can compare this to `supabase gen types typescript`.
+/** Hand-maintained Supabase contract for the six tables covered by this model.
+ * This is a subset, not generated metadata for every public table and RPC.
+ * New fields require the shared-model migration; hosted deployment is separate.
  */
 import type {
   Member, Company, Contact, Semester, SponsorshipRequest, FollowUp,

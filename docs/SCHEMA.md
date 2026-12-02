@@ -1,107 +1,55 @@
 # Shared CRM schema
 
-Owner: Mith. Contract based on the supplied project guide, PM assignment, repository main `a1ef153`, and Rishith's initial backend schema at `06c94db`.
+The shared model extends the workspace-based initial migration already used by the application. Apply `20261202000100_shared_model.sql` after `202611300001_initial_crm.sql`. The earlier single-organization assumptions do not apply to this migration.
 
-## Relationships
+## Ownership and access
 
-```mermaid
-erDiagram
-  COMPANY ||--o{ CONTACT : has
-  COMPANY ||--o{ SPONSORSHIP_REQUEST : receives
-  SEMESTER ||--o{ SPONSORSHIP_REQUEST : groups
-  COMPANY ||--o{ FOLLOW_UP : has
-  MEMBER o|--o{ SPONSORSHIP_REQUEST : owns
-  MEMBER o|--o{ FOLLOW_UP : assigned
-```
+Every company, contact, semester, request, and follow-up belongs to a workspace. Composite foreign keys ensure linked records belong to the same workspace. Request owners and task assignees must appear in that workspace's membership table. Removing membership clears assignments without deleting CRM history.
 
-A company is the durable relationship. Requests store semester-specific stage and amount. An officer may leave while the company's history remains. The scope is one organization's database; multiple clubs would require organization IDs and access isolation as a separate change.
+Global `profiles` contain `id` and `full_name`. Roles live in `workspace_members` and are `owner` or `member`. The upgrade does not change existing grants, policies, onboarding, or the original activity triggers. New contacts, semesters, and sponsorship requests have RLS enabled and no browser grants or policies. They remain private pending explicit UI/access-policy integration.
 
-## Common fields
+## Tables and contracts
 
-All five CRM tables have `id uuid PRIMARY KEY DEFAULT gen_random_uuid()`, `created_at timestamptz NOT NULL DEFAULT now()` and `updated_at timestamptz NOT NULL DEFAULT now()`. Update triggers maintain `updated_at`. TypeScript represents UUIDs and ISO timestamps as strings, not as runtime-validated branded types.
+Shared table rows use UUID strings and ISO timestamp strings. `created_at` defaults to the current time. Update triggers maintain `updated_at`. Application insert/update types omit database-managed IDs and timestamps. Workspace IDs are mandatory on inserts and excluded from shared update types.
 
-## companies → Company
+### Companies
 
-| Field | SQL type | Required / default | Meaning |
-| --- | --- | --- | --- |
-| name | text | Required, nonblank | Company/sponsor name |
-| industry | text | Nullable | Industry/category |
-| website | text | Nullable | Website URL |
-| notes | text | Nullable, default empty string | Compatibility with existing schema |
-| archived_at | timestamptz | Nullable | Archive without deleting history |
-| created_by, updated_by | uuid | Nullable, references auth.users | Existing audit fields; application write behavior belongs to backend integration |
-| contact_name, contact_email, contact_phone | text | Nullable, legacy | Preserved for the initial company form; new features use contacts |
-| tier | text | Required, default unknown; legacy | Existing company-level tier; new requests have their own tier |
-| status | text | Required, default prospect; legacy | Five pipeline values plus inactive; use request.stage for the real pipeline |
+Existing fields remain `id`, `workspace_id`, `name`, `initials`, `contact_name`, `email`, `notes`, and `created_at`. The migration adds nullable `industry`, `website`, `archived_at`, and `contact_phone`, plus `updated_at`. Existing nonblank-name validation and uniqueness within a workspace remain in force. Company-level `tier`, `status`, and `contact_email` from an older prototype are not current schema fields.
 
-The migration preserves existing columns and policies. New company names cannot be blank. The nonblank check is added `NOT VALID` to preserve existing data; existing blank names need cleanup before validating the constraint across the entire table. Website/email format validation is a client/API concern not implemented by this schema.
+### Contacts
 
-## contacts → Contact
+`id`, `workspace_id`, `company_id`, `name`, nullable `title`/`email`/`phone`, `notes` (default empty string), `created_at`, and `updated_at`. Name must be nonblank. One company can have multiple contacts. Existing company contact name/email values are copied once while original fields remain unchanged. Future edits are not automatically synchronized between the two representations.
 
-| Field | SQL type | Required / default | Meaning |
-| --- | --- | --- | --- |
-| company_id | uuid FK companies | Required | Parent company |
-| name | text | Required, nonblank | Contact's name |
-| title, email, phone | text | Nullable | Optional contact details |
-| notes | text | Required, default empty string | Context for future officers |
+### Semesters
 
-One company can have multiple contacts. The migration copies any existing company contact into a contact row while preserving the original fields. These compatibility columns are not continuously synchronized: the team should read/write the contacts table for new features and later retire the old form fields.
+`id`, `workspace_id`, `name`, `starts_on`, `ends_on`, `fundraising_goal`, `created_at`, and `updated_at`. Names are unique within a workspace, so different organizations can use the same semester name. Dates are required and the end cannot precede the start. Goal is exact `numeric(12,2)`, defaults to zero, and must be nonnegative and below ten billion. No overlap restriction is imposed.
 
-## semesters → Semester
+### Sponsorship requests
 
-| Field | SQL type | Required / default | Meaning |
-| --- | --- | --- | --- |
-| name | text UNIQUE | Required, nonblank | Example: Spring 2026 |
-| starts_on, ends_on | date | Required | Inclusive term boundaries |
-| fundraising_goal | numeric(12,2) | Required, default 0, nonnegative | USD fundraising target |
+`id`, `workspace_id`, `company_id`, `semester_id`, nullable `owner_id`, `stage`, `amount`, `tier`, `notes`, `created_at`, and `updated_at`. Workspace, company, and semester IDs are required. Stage defaults to `prospect` and allows `prospect`, `contacted`, `in_talks`, `committed`, or `received`. Tier defaults to `unknown` and allows `unknown`, `bronze`, `silver`, `gold`, or `partner`. Amount uses nonnegative `numeric(12,2)` below ten billion and rejects NaN. Multiple requests per company and semester are allowed.
 
-End date must be on/after start date. Date-only values are `YYYY-MM-DD`; do not convert them through local/UTC midnight to display them. No overlapping-semester restriction is imposed: the team selects a semester explicitly.
+These rows do not replace the existing `sponsorships` table. No historical requests or amounts are invented. The current UI continues to use its original title-case stages in `sponsorships`; normalized lower-case stages apply only to `sponsorship_requests`. A future UI migration must reconcile these models before combining totals.
 
-## sponsorship_requests → SponsorshipRequest
+### Follow-ups
 
-| Field | SQL type | Required / default | Meaning |
-| --- | --- | --- | --- |
-| company_id | uuid FK companies | Required | Sponsor |
-| semester_id | uuid FK semesters | Required | Fundraising term |
-| owner_id | uuid FK profiles | Nullable | Assigned member |
-| stage | pipeline_stage enum | Required, default prospect | prospect, contacted, in_talks, committed, received |
-| amount | numeric(12,2) | Required, default 0, nonnegative | USD amount; zero means not yet known |
-| tier | sponsor_tier enum | Required, default unknown | unknown, bronze, silver, gold, partner |
-| notes | text | Required, default empty string | Request context |
+The migration extends the existing table. Existing fields remain `id`, `workspace_id`, `company_id`, `task`, nullable `due_date`, `due_label`, `tone`, `completed`, and `created_at`. It adds nullable `assignee_id`, nullable `completed_at`, and `updated_at`. It does not introduce competing `done` or `due_on` fields. Tasks must remain nonblank. Unknown historical dates remain in `due_label`.
 
-Multiple requests per company per semester are allowed. If the product later needs exactly one, the team should first agree on how multiple proposals are represented. Numeric money is bounded below 10 billion and rejects PostgreSQL NaN; two fractional digits are stored. PostgreSQL rounds extra fractional digits, so a future API should reject excess precision if required.
+On new completion, a trigger sets `completed_at`. Repeating completion preserves that timestamp, and reopening clears it. Historical tasks already completed before this migration retain a null timestamp because the original completion time is unknown. The migration does not fabricate historical dates or emit fake activity entries for its schema changes.
 
-## follow_ups → FollowUp
+## Deletion and history
 
-| Field | SQL type | Required / default | Meaning |
-| --- | --- | --- | --- |
-| company_id | uuid FK companies | Required | Related sponsor |
-| assignee_id | uuid FK profiles | Nullable | Assigned member |
-| task | text | Required, nonblank | Next action |
-| due_on | date | Required | Due date |
-| done | boolean | Required, default false | Completion state |
-| completed_at | timestamptz | Nullable, database-managed | Set on completion, cleared on reopening |
+Contact/request foreign keys prevent direct deletion of a company or semester that those rows reference. Archiving a company preserves its relationships. Removing workspace membership clears optional ownership/assignment fields using column-specific `ON DELETE SET NULL`. Existing company-to-follow-up and other initial-schema cascade behavior remains unchanged. Deleting an owner account still cascades through its workspace and both old and new CRM records; tests verify this explicitly. This is not a blanket promise that all historical records are undeletable.
 
-A trigger keeps `done` and `completed_at` consistent. Repeating `done=true` preserves the original completion timestamp. This models storage behavior only; UI saving and permissions are not implemented in this handoff.
+## Indexes
 
-## profiles → Member (existing backend dependency)
+Indexes begin with workspace IDs for contacts by company, requests by company/semester, requests by semester/stage, request owners, and case-insensitive company name. A partial index supports incomplete tasks by assignee and due date. Existing membership and activity indexes remain. No production performance benchmark is claimed.
 
-Rishith's schema owns profiles and its authentication behavior. The shared Member type matches the inspected fields: `id`, `full_name`, `role` (admin/officer/member), `created_at`, `updated_at`. This migration does not create profiles, add approval fields, invite users, or change its policies. Membership verification is still Rishith's responsibility.
+## Type contract limits
 
-## Required input versus stored rows
+`src/types/database.ts` is a hand-maintained subset for profiles, companies, contacts, semesters, sponsorship requests, and follow-ups. It is not generated metadata for every table/RPC. The existing `src/data` types remain compatible with the current UI. New fields require the shared model migration and are not available on the hosted database until that migration is deployed. Profile roles belong to workspace memberships, never user-editable metadata.
 
-Rows always include generated IDs/timestamps. `CompanyInsert` requires a name; `ContactInsert` requires company/name; `SemesterInsert` requires name/start/end; `SponsorshipRequestInsert` requires company/semester; `FollowUpInsert` requires company/task/due date. Other fields use defaults or accept null. Update types are partial insert types. The database—not TypeScript—enforces foreign keys, nullability and valid values at runtime. A string UUID/date still needs validation at the API boundary.
+## Tests and deployment
 
-## Deletion and indexes
+`npm run check` runs the app build, lint, strict type checks, and all 35 database/dashboard/schema/contract tests. Tests apply both real migration files in order, preserve saved data and access policies, reject cross-workspace links and assignments, and exercise account deletion and existing authenticated writes. `npm run test:e2e` adds nine browser tests with intercepted Supabase responses.
 
-Company/contact/request/task links and semester/request links use `ON DELETE RESTRICT` to protect history. Deleting a member profile sets nullable request owner/task assignee links to null. Use company archiving for ordinary removal from active views. Existing company audit links to auth.users keep their original deletion behavior.
-
-Indexes cover company contacts, company/semester request history, semester/stage totals, request owner, company tasks, open tasks by assignee/due date, and lowercase company name. These support the planned queries; no performance benchmark on production data is claimed.
-
-## Planned derived metrics (not implemented here)
-
-Received is the sum of received request amounts; awaiting is the sum of committed-stage amounts; the dashboard's committed headline combines received and awaiting; gap is max(goal − received − awaiting, 0). A renewal candidate is a prior received sponsor without a request in the selected semester. Rishith/Avinash will implement those queries. Avoid storing duplicate totals that can get out of sync.
-
-## Access handoff
-
-RLS is enabled on new tables and browser-role grants are revoked until Rishith defines access. Existing profiles/companies policies are preserved, including the known prototype rule allowing any signed-in user to read companies. Those existing policies are not proof of KTP membership and must be reviewed before real data is loaded. There are no auth setup scripts, seed data, dashboard RPCs or frontend integration in this deliverable.
+The SQL tests use embedded PostgreSQL with a minimal Supabase Auth stub. The new migration has not been deployed to the hosted project. Browser access to the new model tables, real email/auth testing, and production deployment remain separate integration work.

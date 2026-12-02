@@ -1,16 +1,21 @@
+import { useState } from 'react'
+import { useAuth } from '../auth/context'
+import { useCrm } from '../data/context'
+import { dashboardData } from '../data/dashboard'
+import { db, errorMessage } from '../lib/supabase'
 import { NavLink, Outlet } from 'react-router-dom'
 import {
   Home, Building2, GitBranch, Sparkles, CheckCircle2, History,
-  Users, Settings, Bell, HelpCircle, ChevronDown, Leaf,
+  Users, Settings, Leaf, LogOut,
 } from 'lucide-react'
-import { org, user, navCounts } from '../data/mock'
+
 
 const workspace = [
   { to: '/', label: 'Dashboard', icon: Home },
   { to: '/companies', label: 'Companies', icon: Building2 },
-  { to: '/pipeline', label: 'Pipeline', icon: GitBranch, count: navCounts.pipeline },
-  { to: '/partnerships', label: 'Partnerships', icon: Sparkles, count: navCounts.partnerships },
-  { to: '/follow-ups', label: 'Follow-ups', icon: CheckCircle2, count: navCounts.followUps },
+  { to: '/pipeline', label: 'Pipeline', icon: GitBranch },
+  { to: '/partnerships', label: 'Partnerships', icon: Sparkles },
+  { to: '/follow-ups', label: 'Follow-ups', icon: CheckCircle2 },
   { to: '/activity', label: 'Activity', icon: History },
 ]
 
@@ -42,6 +47,20 @@ function NavItem({ to, label, icon: Icon, count }: { to: string; label: string; 
 }
 
 export default function Layout() {
+  const crm = useCrm()
+  const { session } = useAuth()
+  const org = crm.workspace
+  const member = crm.members.find((m) => m.user_id === session?.user.id)
+  const name = member?.profiles.full_name || session?.user.email || 'Member'
+  const user = { name, role: member?.role || 'Member', initials: name.split(' ').map((word) => word[0]).slice(0, 2).join('').toUpperCase() }
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const counts: Record<string, number> = { '/pipeline': dashboardData(crm).stats.activeRequests, '/partnerships': crm.partnerships.length, '/follow-ups': crm.followUps.filter((f) => !f.completed).length }
+  async function signOut() {
+    setBusy(true); setError('')
+    try { const { error } = await db().auth.signOut(); if (error) throw error }
+    catch (reason) { setError(errorMessage(reason)) } finally { setBusy(false) }
+  }
   return (
     <div className="flex min-h-screen bg-white text-slate-900">
       <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-[#0b1510] px-4 py-6">
@@ -50,7 +69,7 @@ export default function Layout() {
           <span className="text-xl font-semibold">Evergreen</span>
         </div>
 
-        <button className="mb-6 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3 text-left">
+        <div className="mb-6 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3 text-left">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-green-700 text-xs font-bold text-white">
             {org.initials}
           </span>
@@ -58,28 +77,19 @@ export default function Layout() {
             <span className="block text-sm font-medium text-white">{org.name}</span>
             <span className="block text-xs text-slate-400">{org.type}</span>
           </span>
-          <ChevronDown size={16} className="text-slate-400" />
-        </button>
+        </div>
 
         <p className="mb-2 px-3 text-xs font-medium tracking-wider text-slate-500">WORKSPACE</p>
         <nav className="mb-6 flex flex-col gap-1">
-          {workspace.map((item) => <NavItem key={item.to} {...item} />)}
+          {workspace.map((item) => <NavItem key={item.to} {...item} count={counts[item.to]} />)}
         </nav>
 
         <p className="mb-2 px-3 text-xs font-medium tracking-wider text-slate-500">ORGANIZATION</p>
         <nav className="flex flex-col gap-1">
-          {organization.map((item) => <NavItem key={item.to} {...item} />)}
+          {organization.map((item) => <NavItem key={item.to} {...item} count={counts[item.to]} />)}
         </nav>
 
         <div className="mt-auto">
-          <div className="mb-4 rounded-xl border border-white/10 bg-white/5 p-4">
-            <span className="mb-3 flex h-8 w-8 items-center justify-center rounded-lg bg-green-900/60 text-green-400">
-              <Sparkles size={16} />
-            </span>
-            <p className="text-sm font-semibold text-white">Need a head start?</p>
-            <p className="mt-1 text-xs text-slate-400">Generate a personalized sponsor email in seconds.</p>
-            <button className="mt-3 text-xs font-medium text-green-400 hover:text-green-300">Draft with AI</button>
-          </div>
           <div className="flex items-center gap-3 border-t border-white/10 px-2 pt-4">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700">
               {user.initials}
@@ -94,8 +104,9 @@ export default function Layout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-end gap-4 border-b border-slate-200 px-8">
-          <button aria-label="Notifications" className="text-slate-500 hover:text-slate-900"><Bell size={20} /></button>
-          <button aria-label="Help" className="text-slate-500 hover:text-slate-900"><HelpCircle size={20} /></button>
+          <span className="text-sm text-slate-500">{session?.user.email}</span>
+          <button onClick={() => void signOut()} disabled={busy} className="flex items-center gap-2 text-sm text-slate-600"><LogOut size={16} />{busy ? 'Signing out…' : 'Sign out'}</button>
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-8 py-10">
           <Outlet />

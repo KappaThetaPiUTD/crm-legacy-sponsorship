@@ -1,6 +1,10 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useCrm } from '../data/context'
+import { dashboardData } from '../data/dashboard'
+import { db, errorMessage } from '../lib/supabase'
 import { Download, Plus, TrendingUp, CheckCircle2, GitBranch, FileText, Mail, Target, Clock, ArrowRight } from 'lucide-react'
-import { semester, org, stats, followUps, pipeline, renewals, renewalTotal } from '../data/mock'
+
 
 const usd = (n: number) => `$${n.toLocaleString()}`
 
@@ -45,18 +49,33 @@ function Card({ title, subtitle, action, children }: {
 const linkClass = 'flex items-center gap-1 text-xs font-medium text-green-700 hover:text-green-800'
 
 export default function Dashboard() {
-  const [done, setDone] = useState<string[]>([])
-  const toggle = (id: string) =>
-    setDone((d) => (d.includes(id) ? d.filter((x) => x !== id) : [...d, id]))
+  const crm = useCrm()
+  const { semester, org, stats, followUps, pipeline, renewals } = dashboardData(crm)
+  const [saving, setSaving] = useState<string | null>(null)
+  const [error, setError] = useState('')
+  const toggle = async (id: string, completed: boolean) => {
+    setSaving(id); setError('')
+    try { await crm.mutate(() => db().from('follow_ups').update({ completed }).eq('id', id).eq('workspace_id', org.id).select().single()) }
+    catch (reason) { setError(errorMessage(reason)) } finally { setSaving(null) }
+  }
+  const exportData = () => {
+    const { refresh: _refresh, mutate: _mutate, ...records } = crm
+    void _refresh; void _mutate
+    const url = URL.createObjectURL(new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' }))
+    const link = document.createElement('a'); link.href = url; link.download = 'evergreen-workspace.json'; link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 
-  const gap = stats.goal - stats.received - stats.awaiting
-  const receivedPct = (stats.received / stats.goal) * 100
-  const awaitingPct = (stats.awaiting / stats.goal) * 100
+  const gap = Math.max(0, stats.goal - stats.received - stats.awaiting)
+  const receivedPct = stats.goal > 0 ? Math.min(100, (stats.received / stats.goal) * 100) : 0
+  const awaitingPct = stats.goal > 0 ? Math.min(100 - receivedPct, (stats.awaiting / stats.goal) * 100) : 0
   const potential = pipeline.reduce((sum, s) => sum + s.amount, 0)
   const requestCount = pipeline.reduce((sum, s) => sum + s.count, 0)
 
   return (
     <div className="space-y-5">
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {org.legacy_snapshot && <p className="text-xs text-slate-500">Historical data from {org.legacy_snapshot.semester} is preserved in this workspace. New records are saved alongside it.</p>}
       <div className="flex items-end justify-between">
         <div>
           <p className="mb-2 flex items-center gap-2 text-xs font-medium tracking-wide text-green-700">
@@ -67,24 +86,24 @@ export default function Dashboard() {
           <p className="mt-1 text-sm text-slate-500">Here's what's happening with your sponsorships today.</p>
         </div>
         <div className="flex gap-3">
-          <button className="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium hover:bg-slate-50">
+          <button onClick={exportData} className="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium hover:bg-slate-50">
             <Download size={14} /> Export
           </button>
-          <button className="flex items-center gap-2 rounded-lg bg-[#0b1510] px-4 py-2 text-xs font-medium text-white hover:bg-black">
+          <Link to="/companies?new=1" className="flex items-center gap-2 rounded-lg bg-[#0b1510] px-4 py-2 text-xs font-medium text-white hover:bg-black">
             <Plus size={14} /> Add company
-          </button>
+          </Link>
         </div>
       </div>
 
       <div className="grid grid-cols-4 gap-4">
         <StatCard label="Received this semester" value={usd(stats.received)} icon={TrendingUp} tint="bg-green-50 text-green-600"
-          note={<><span className="font-medium text-green-700">↑ {stats.receivedChange}%</span> from Fall 2025</>} />
+          note="Received sponsorship payments" />
         <StatCard label="Committed" value={usd(stats.committed)} icon={CheckCircle2} tint="bg-violet-50 text-violet-600"
           note={`${usd(stats.awaiting)} awaiting payment`} />
         <StatCard label="Active requests" value={String(stats.activeRequests)} icon={GitBranch} tint="bg-orange-50 text-orange-600"
-          note={`${stats.movedThisWeek} moved forward this week`} />
+          note="Requests currently in progress" />
         <StatCard label="All-time raised" value={usd(stats.allTime)} icon={FileText} tint="bg-blue-50 text-blue-600"
-          note={`Across ${stats.sponsorCount} sponsors`} />
+          note="Historical total plus new payments" />
       </div>
 
       <div className="grid grid-cols-5 gap-4">
@@ -115,8 +134,8 @@ export default function Dashboard() {
               <div className="mt-4 flex items-center gap-3 rounded-lg bg-green-50 p-3">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-green-700"><Target size={16} /></span>
                 <div>
-                  <p className="text-xs font-semibold">You're on track</p>
-                  <p className="text-[11px] text-slate-500">At this pace, you'll reach your goal by May 2.</p>
+                  <p className="text-xs font-semibold">{gap === 0 ? 'Goal covered' : 'Keep building relationships'}</p>
+                  <p className="text-[11px] text-slate-500">{usd(gap)} remaining after commitments.</p>
                 </div>
               </div>
             </div>
@@ -127,12 +146,13 @@ export default function Dashboard() {
           <Card title="My follow-ups" subtitle="Stay ahead of your relationships"
             action={<a href="/follow-ups" className={linkClass}>View all <ArrowRight size={12} /></a>}>
             <ul className="border-t border-slate-100">
+              {followUps.length === 0 && <li className="p-5 text-sm text-slate-500">No follow-ups yet. Add one from Follow-ups.</li>}
               {followUps.map((f) => (
                 <li key={f.id} className="flex items-center gap-3 border-b border-slate-100 px-5 py-3.5 last:border-0">
-                  <input type="checkbox" checked={done.includes(f.id)} onChange={() => toggle(f.id)}
+                  <input type="checkbox" aria-label={`Complete ${f.task}`} checked={f.completed} disabled={saving !== null} onChange={() => void toggle(f.id, !f.completed)}
                     className="h-4 w-4 rounded border-slate-300 accent-green-700" />
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-[11px] font-semibold text-slate-600">{f.initials}</span>
-                  <div className={`flex-1 ${done.includes(f.id) ? 'opacity-50 line-through' : ''}`}>
+                  <div className={`flex-1 ${f.completed ? 'opacity-50 line-through' : ''}`}>
                     <p className="text-xs font-semibold">{f.company}</p>
                     <p className="text-xs text-slate-500">{f.task}</p>
                   </div>
@@ -158,7 +178,7 @@ export default function Dashboard() {
                   </span>
                   <span className="w-3 text-slate-400">{s.count}</span>
                   <span className="h-1.5 flex-1 rounded-full bg-slate-100">
-                    <span className="block h-full rounded-full" style={{ width: `${(s.count / 6) * 100}%`, background: s.color }} />
+                    <span className="block h-full rounded-full" style={{ width: `${(s.count / Math.max(1, ...pipeline.map((stage) => stage.count))) * 100}%`, background: s.color }} />
                   </span>
                   <span className="w-16 text-right font-medium">{usd(s.amount)}</span>
                 </li>
@@ -169,7 +189,7 @@ export default function Dashboard() {
 
         <div className="col-span-2">
           <Card title="Renewal candidates" subtitle="Past sponsors not yet contacted"
-            action={<span className="rounded-md bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700">{renewalTotal}</span>}>
+            action={<span className="rounded-md bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700">{renewals.length}</span>}>
             <ul className="border-t border-slate-100">
               {renewals.map((r) => (
                 <li key={r.company} className="flex items-center gap-3 border-b border-slate-100 px-5 py-3">
@@ -178,9 +198,9 @@ export default function Dashboard() {
                     <p className="text-xs font-semibold">{r.company}</p>
                     <p className="text-[11px] text-slate-500">Gave {usd(r.gave)} · {r.when}</p>
                   </div>
-                  <button aria-label={`Email ${r.company}`} className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50">
+                  <a href={r.email ? `mailto:${r.email}` : `/companies?edit=${r.company_id}`} aria-label={r.email ? `Email ${r.company}` : `Add email for ${r.company}`} className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50">
                     <Mail size={14} />
-                  </button>
+                  </a>
                 </li>
               ))}
             </ul>
