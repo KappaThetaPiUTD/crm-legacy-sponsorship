@@ -1,60 +1,22 @@
-# `react-dom`
+# PostCSS JS
 
-This package serves as the entry point to the DOM and server renderers for React. It is intended to be paired with the generic React package, which is shipped as `react` to npm.
+<img align="right" width="135" height="95"
+     title="Philosopher’s stone, logo of PostCSS"
+     src="https://postcss.org/logo-leftp.svg">
 
-## Installation
+[PostCSS] for CSS-in-JS and styles in JS objects.
 
-```sh
-npm install react react-dom
-```
+For example, to use [Stylelint] or [RTLCSS] plugins in your workflow.
 
-## Usage
+<a href="https://evilmartians.com/?utm_source=postcss-js">
+  <img src="https://evilmartians.com/badges/sponsored-by-evil-martians.svg"
+       alt="Sponsored by Evil Martians" width="236" height="54">
+</a>
 
-### In the browser
+[Stylelint]: https://github.com/stylelint/stylelint
+[PostCSS]:   https://github.com/postcss/postcss
+[RTLCSS]:    https://github.com/MohammadYounes/rtlcss
 
-```js
-import { createRoot } from 'react-dom/client';
 
-function App() {
-  return <div>Hello World</div>;
-}
-
-const root = createRoot(document.getElementById('root'));
-root.render(<App />);
-```
-
-### On the server
-
-```js
-import { renderToPipeableStream } from 'react-dom/server';
-
-function App() {
-  return <div>Hello World</div>;
-}
-
-function handleRequest(res) {
-  // ... in your server handler ...
-  const stream = renderToPipeableStream(<App />, {
-    onShellReady() {
-      res.statusCode = 200;
-      res.setHeader('Content-type', 'text/html');
-      stream.pipe(res);
-    },
-    // ...
-  });
-}
-```
-
-## API
-
-### `react-dom`
-
-See https://reactjs.org/docs/react-dom.html
-
-### `react-dom/client`
-
-See https://reactjs.org/docs/react-dom-client.html
-
-### `react-dom/server`
-
-See https://reactjs.org/docs/react-dom-server.html
+## Docs
+Read full docs **[here](https://github.com/postcss/postcss-js#readme)**.

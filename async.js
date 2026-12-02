@@ -1,26 +1,15 @@
-var a = require.resolve('buffer/').replace(process.cwd(), '$CWD');
-var b;
-var c;
+let postcss = require('postcss')
 
-function test() {
-    console.log(a, ': require.resolve, preserveSymlinks ' + (process.execArgv.indexOf('preserve-symlinks') > -1 ? 'true' : 'false'));
-    console.log(b, ': preserveSymlinks true');
-    console.log(c, ': preserveSymlinks false');
+let parse = require('./parser')
+let processResult = require('./process-result')
 
-    if (a !== b && a !== c) {
-        throw 'async: no match';
-    }
-    console.log('async: success! a matched either b or c\n');
+module.exports = function async(plugins) {
+  let processor = postcss(plugins)
+  return async input => {
+    let result = await processor.process(input, {
+      parser: parse,
+      from: undefined
+    })
+    return processResult(result)
+  }
 }
-
-require('resolve')('buffer/', { preserveSymlinks: true }, function (err, result) {
-    if (err) { throw err; }
-    b = result.replace(process.cwd(), '$CWD');
-    if (b && c) { test(); }
-});
-require('resolve')('buffer/', { preserveSymlinks: false }, function (err, result) {
-    if (err) { throw err; }
-    c = result.replace(process.cwd(), '$CWD');
-    if (b && c) { test(); }
-});
-
