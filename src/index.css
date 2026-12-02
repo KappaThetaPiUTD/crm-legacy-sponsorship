@@ -1,23 +1,30 @@
 @import "tailwindcss";
 
-:root {
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  color: #0f172a;
-  background: #fff;
-  color-scheme: light;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-}
-body { margin: 0; min-width: 360px; }
-#root { min-height: 100svh; }
-button:not(:disabled), select { cursor: pointer; }
-button:disabled { opacity: 0.5; cursor: wait; }
-:focus-visible { outline: 2px solid #15803d; outline-offset: 3px; }
-@layer components {
-  .field { @apply flex flex-col gap-2 text-sm font-medium text-slate-700; }
-  .field input, .field select, .field textarea { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900; }
-  .field textarea { @apply min-h-24; }
-  .btn-primary { @apply rounded-lg bg-green-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-green-950; }
-  .record-form { @apply grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-slate-50 p-5; }
+/*
+  Base styles for Evergreen.
+  The old Vite starter styles (centered #root, 56px headings, dark-mode
+  text colors) were removed: they overrode Tailwind and made headings
+  nearly invisible when the browser was in dark mode.
+*/
+@layer base {
+  :root {
+    color-scheme: light;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    background: #ffffff;
+    color: #0f172a;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
 }
