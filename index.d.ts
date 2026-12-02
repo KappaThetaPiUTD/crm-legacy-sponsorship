@@ -1,82 +1,33 @@
-/* (c) 2015 Ari Porad (@ariporad) <http://ariporad.com>. License: ariporad.mit-license.org */
-
 /**
- * The hook. Accepts the code of the module and the filename.
- */
-declare type Hook = (code: string, filename: string) => string;
-
-/**
- * A matcher function, will be called with path to a file.
+ * Generate URL-friendly unique ID. This method uses the non-secure
+ * predictable random generator with bigger collision probability.
  *
- * Should return truthy if the file should be hooked, falsy otherwise.
- */
-declare type Matcher = (path: string) => boolean;
-
-/**
- * Reverts the hook when called.
- */
-declare type RevertFunction = () => void;
-interface Options {
-  /**
-   * The extensions to hook. Should start with '.' (ex. ['.js']).
-   *
-   * Takes precedence over `exts`, `extension` and `ext`.
-   *
-   * @alias exts
-   * @alias extension
-   * @alias ext
-   * @default ['.js']
-   */
-  extensions?: ReadonlyArray<string> | string;
-
-  /**
-   * The extensions to hook. Should start with '.' (ex. ['.js']).
-   *
-   * Takes precedence over `extension` and `ext`.
-   *
-   * @alias extension
-   * @alias ext
-   * @default ['.js']
-   */
-  exts?: ReadonlyArray<string> | string;
-
-  /**
-   * The extensions to hook. Should start with '.' (ex. ['.js']).
-   *
-   * Takes precedence over `ext`.
-   *
-   * @alias ext
-   * @default ['.js']
-   */
-  extension?: ReadonlyArray<string> | string;
-
-  /**
-   * The extensions to hook. Should start with '.' (ex. ['.js']).
-   *
-   * @default ['.js']
-   */
-  ext?: ReadonlyArray<string> | string;
-
-  /**
-   * A matcher function, will be called with path to a file.
-   *
-   * Should return truthy if the file should be hooked, falsy otherwise.
-   */
-  matcher?: Matcher | null;
-
-  /**
-   * Auto-ignore node_modules. Independent of any matcher.
-   *
-   * @default true
-   */
-  ignoreNodeModules?: boolean;
-}
-
-/**
- * Add a require hook.
+ * ```js
+ * import { nanoid } from 'nanoid/non-secure'
+ * model.id = nanoid() //=> "Uakgb_J5m9g-0JDMbcJqL"
+ * ```
  *
- * @param hook The hook. Accepts the code of the module and the filename. Required.
- * @returns The `revert` function. Reverts the hook when called.
+ * @param size Size of the ID. The default size is 21.
+ * @returns A random string.
  */
-export declare function addHook(hook: Hook, opts?: Options): RevertFunction;
-export {};
+export function nanoid(size?: number): string
+
+/**
+ * Generate a unique ID based on a custom alphabet.
+ * This method uses the non-secure predictable random generator
+ * with bigger collision probability.
+ *
+ * @param alphabet Alphabet used to generate the ID.
+ * @param defaultSize Size of the ID. The default size is 21.
+ * @returns A random string generator.
+ *
+ * ```js
+ * import { customAlphabet } from 'nanoid/non-secure'
+ * const nanoid = customAlphabet('0123456789абвгдеё', 5)
+ * model.id = //=> "8ё56а"
+ * ```
+ */
+export function customAlphabet(
+  alphabet: string,
+  defaultSize?: number
+): (size?: number) => string
