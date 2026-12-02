@@ -1,336 +1,494 @@
-"use strict";
+'use strict'
 
-exports.__esModule = true;
-exports["default"] = void 0;
-var _util = require("../util");
-var _node = _interopRequireDefault(require("./node"));
-var types = _interopRequireWildcard(require("./types"));
-function _interopRequireWildcard(e, t) { if ("function" == typeof WeakMap) var r = new WeakMap(), n = new WeakMap(); return (_interopRequireWildcard = function _interopRequireWildcard(e, t) { if (!t && e && e.__esModule) return e; var o, i, f = { __proto__: null, "default": e }; if (null === e || "object" != typeof e && "function" != typeof e) return f; if (o = t ? n : r) { if (o.has(e)) return o.get(e); o.set(e, f); } for (var _t in e) { "default" !== _t && {}.hasOwnProperty.call(e, _t) && ((i = (o = Object.defineProperty) && Object.getOwnPropertyDescriptor(e, _t)) && (i.get || i.set) ? o(f, _t, i) : f[_t] = e[_t]); } return f; })(e, t); }
-function _interopRequireDefault(e) { return e && e.__esModule ? e : { "default": e }; }
-function _createForOfIteratorHelperLoose(r, e) { var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (t) return (t = t.call(r)).next.bind(t); if (Array.isArray(r) || (t = _unsupportedIterableToArray(r)) || e && r && "number" == typeof r.length) { t && (r = t); var o = 0; return function () { return o >= r.length ? { done: !0 } : { done: !1, value: r[o++] }; }; } throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
-function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
-function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) { n[e] = r[e]; } return n; }
-function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
-function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
-function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == typeof i ? i : i + ""; }
-function _toPrimitive(t, r) { if ("object" != typeof t || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != typeof i) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
-function _inheritsLoose(t, o) { t.prototype = Object.create(o.prototype), t.prototype.constructor = t, _setPrototypeOf(t, o); }
-function _setPrototypeOf(t, e) { return _setPrototypeOf = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function (t, e) { return t.__proto__ = e, t; }, _setPrototypeOf(t, e); }
-var Container = exports["default"] = /*#__PURE__*/function (_Node) {
-  _inheritsLoose(Container, _Node);
-  function Container(opts) {
-    var _this;
-    _this = _Node.call(this, opts) || this;
-    if (!_this.nodes) {
-      _this.nodes = [];
+let Comment = require('./comment')
+let Declaration = require('./declaration')
+let Node = require('./node')
+let { isClean, my } = require('./symbols')
+
+let AtRule, parse, Root, Rule
+
+function cleanSource(nodes) {
+  let stack = nodes.slice()
+  while (stack.length > 0) {
+    let node = stack.pop()
+    delete node.source
+    if (node.nodes) {
+      node.nodes = node.nodes.slice()
+      for (let i of node.nodes) stack.push(i)
     }
-    return _this;
   }
-  var _proto = Container.prototype;
-  _proto.append = function append(selector) {
-    selector.parent = this;
-    this.nodes.push(selector);
-    return this;
-  };
-  _proto.prepend = function prepend(selector) {
-    selector.parent = this;
-    this.nodes.unshift(selector);
-    return this;
-  };
-  _proto.at = function at(index) {
-    return this.nodes[index];
-  };
-  _proto.index = function index(child) {
-    if (typeof child === 'number') {
-      return child;
+  return nodes.slice()
+}
+
+function markTreeDirty(node) {
+  let stack = [node]
+  while (stack.length > 0) {
+    let next = stack.pop()
+    next[isClean] = false
+    if (next.proxyOf.nodes) {
+      for (let i of next.proxyOf.nodes) stack.push(i)
     }
-    return this.nodes.indexOf(child);
-  };
-  _proto.removeChild = function removeChild(child) {
-    child = this.index(child);
-    this.at(child).parent = undefined;
-    this.nodes.splice(child, 1);
-    var index;
-    for (var id in this.indexes) {
-      index = this.indexes[id];
-      if (index >= child) {
-        this.indexes[id] = index - 1;
+  }
+}
+
+class Container extends Node {
+  get first() {
+    if (!this.proxyOf.nodes) return undefined
+    return this.proxyOf.nodes[0]
+  }
+
+  get last() {
+    if (!this.proxyOf.nodes) return undefined
+    return this.proxyOf.nodes[this.proxyOf.nodes.length - 1]
+  }
+
+  append(...children) {
+    for (let child of children) {
+      let nodes = this.normalize(child, this.last)
+      for (let node of nodes) this.proxyOf.nodes.push(node)
+    }
+
+    this.markDirty()
+
+    return this
+  }
+
+  cleanRaws(keepBetween) {
+    let stack = [this]
+    while (stack.length > 0) {
+      let node = stack.pop()
+      if (node !== this && node.cleanRaws !== Container.prototype.cleanRaws) {
+        // Subclass with own logic; let it handle its subtree
+        node.cleanRaws(keepBetween)
+        continue
+      }
+      Node.prototype.cleanRaws.call(node, keepBetween)
+      if (node.nodes) {
+        for (let child of node.nodes) stack.push(child)
       }
     }
-    return this;
-  };
-  _proto.removeAll = function removeAll() {
-    for (var _iterator = _createForOfIteratorHelperLoose(this.nodes), _step; !(_step = _iterator()).done;) {
-      var node = _step.value;
-      node.parent = undefined;
+  }
+
+  each(callback) {
+    if (!this.proxyOf.nodes) return undefined
+    let iterator = this.getIterator()
+
+    let index, result
+    while (this.indexes[iterator] < this.proxyOf.nodes.length) {
+      index = this.indexes[iterator]
+      result = callback(this.proxyOf.nodes[index], index)
+      if (result === false) break
+
+      this.indexes[iterator] += 1
     }
-    this.nodes = [];
-    return this;
-  };
-  _proto.empty = function empty() {
-    return this.removeAll();
-  };
-  _proto.insertAfter = function insertAfter(oldNode, newNode) {
-    newNode.parent = this;
-    var oldIndex = this.index(oldNode);
-    this.nodes.splice(oldIndex + 1, 0, newNode);
-    newNode.parent = this;
-    var index;
-    for (var id in this.indexes) {
-      index = this.indexes[id];
-      if (oldIndex <= index) {
-        this.indexes[id] = index + 1;
-      }
-    }
-    return this;
-  };
-  _proto.insertBefore = function insertBefore(oldNode, newNode) {
-    newNode.parent = this;
-    var oldIndex = this.index(oldNode);
-    this.nodes.splice(oldIndex, 0, newNode);
-    newNode.parent = this;
-    var index;
-    for (var id in this.indexes) {
-      index = this.indexes[id];
-      if (index <= oldIndex) {
-        this.indexes[id] = index + 1;
-      }
-    }
-    return this;
-  };
-  _proto._findChildAtPosition = function _findChildAtPosition(line, col) {
-    var found = undefined;
-    this.each(function (node) {
-      if (node.atPosition) {
-        var foundChild = node.atPosition(line, col);
-        if (foundChild) {
-          found = foundChild;
-          return false;
+
+    delete this.indexes[iterator]
+    return result
+  }
+
+  every(condition) {
+    return this.nodes.every(condition)
+  }
+
+  getIterator() {
+    if (!this.lastEach) this.lastEach = 0
+    if (!this.indexes) this.indexes = {}
+
+    this.lastEach += 1
+    let iterator = this.lastEach
+    this.indexes[iterator] = 0
+
+    return iterator
+  }
+
+  getProxyProcessor() {
+    return {
+      get(node, prop) {
+        if (prop === 'proxyOf') {
+          return node
+        } else if (!node[prop]) {
+          return node[prop]
+        } else if (
+          prop === 'each' ||
+          (typeof prop === 'string' && prop.startsWith('walk'))
+        ) {
+          return (...args) => {
+            return node[prop](
+              ...args.map(i => {
+                if (typeof i === 'function') {
+                  return (child, index) => i(child.toProxy(), index)
+                } else {
+                  return i
+                }
+              })
+            )
+          }
+        } else if (prop === 'every' || prop === 'some') {
+          return cb => {
+            return node[prop]((child, ...other) =>
+              cb(child.toProxy(), ...other)
+            )
+          }
+        } else if (prop === 'root') {
+          return () => node.root().toProxy()
+        } else if (prop === 'nodes') {
+          return node.nodes.map(i => i.toProxy())
+        } else if (prop === 'first' || prop === 'last') {
+          return node[prop].toProxy()
+        } else {
+          return node[prop]
         }
-      } else if (node.isAtPosition(line, col)) {
-        found = node;
-        return false;
+      },
+
+      set(node, prop, value) {
+        if (node[prop] === value) return true
+        node[prop] = value
+        if (prop === 'name' || prop === 'params' || prop === 'selector') {
+          node.markDirty()
+        }
+        return true
       }
-    });
-    return found;
+    }
   }
 
-  /**
-   * Return the most specific node at the line and column number given.
-   * The source location is based on the original parsed location, locations aren't
-   * updated as selector nodes are mutated.
-   * 
-   * Note that this location is relative to the location of the first character
-   * of the selector, and not the location of the selector in the overall document
-   * when used in conjunction with postcss.
-   *
-   * If not found, returns undefined.
-   * @param {number} line The line number of the node to find. (1-based index)
-   * @param {number} col  The column number of the node to find. (1-based index)
-   */;
-  _proto.atPosition = function atPosition(line, col) {
-    if (this.isAtPosition(line, col)) {
-      return this._findChildAtPosition(line, col) || this;
+  index(child) {
+    if (typeof child === 'number') return child
+    if (child.proxyOf) child = child.proxyOf
+    return this.proxyOf.nodes.indexOf(child)
+  }
+
+  insertAfter(exist, add) {
+    let existIndex = this.index(exist)
+    let nodes = this.normalize(add, this.proxyOf.nodes[existIndex]).reverse()
+    existIndex = this.index(exist)
+    for (let node of nodes) this.proxyOf.nodes.splice(existIndex + 1, 0, node)
+
+    let index
+    for (let id in this.indexes) {
+      index = this.indexes[id]
+      if (existIndex < index) {
+        this.indexes[id] = index + nodes.length
+      }
+    }
+
+    this.markDirty()
+
+    return this
+  }
+
+  insertBefore(exist, add) {
+    let existIndex = this.index(exist)
+    let type = existIndex === 0 ? 'prepend' : false
+    let nodes = this.normalize(
+      add,
+      this.proxyOf.nodes[existIndex],
+      type
+    ).reverse()
+    existIndex = this.index(exist)
+    for (let node of nodes) this.proxyOf.nodes.splice(existIndex, 0, node)
+
+    let index
+    for (let id in this.indexes) {
+      index = this.indexes[id]
+      if (existIndex <= index) {
+        this.indexes[id] = index + nodes.length
+      }
+    }
+
+    this.markDirty()
+
+    return this
+  }
+
+  normalize(nodes, sample) {
+    if (typeof nodes === 'string') {
+      nodes = cleanSource(parse(nodes).nodes)
+    } else if (typeof nodes === 'undefined') {
+      nodes = []
+    } else if (Array.isArray(nodes)) {
+      nodes = nodes.slice(0)
+      for (let i of nodes) {
+        if (i.parent) i.parent.removeChild(i, 'ignore')
+      }
+    } else if (nodes.type === 'root' && this.type !== 'document') {
+      nodes = nodes.nodes.slice(0)
+      for (let i of nodes) {
+        if (i.parent) i.parent.removeChild(i, 'ignore')
+      }
+    } else if (nodes.type) {
+      nodes = [nodes]
+    } else if (nodes.prop) {
+      if (typeof nodes.value === 'undefined') {
+        throw new Error('Value field is missed in node creation')
+      } else if (typeof nodes.value !== 'string') {
+        nodes.value = String(nodes.value)
+      }
+      nodes = [new Declaration(nodes)]
+    } else if (nodes.selector || nodes.selectors) {
+      nodes = [new Rule(nodes)]
+    } else if (nodes.name) {
+      nodes = [new AtRule(nodes)]
+    } else if (nodes.text) {
+      nodes = [new Comment(nodes)]
     } else {
-      return undefined;
+      throw new Error('Unknown node type in node creation')
     }
-  };
-  _proto._inferEndPosition = function _inferEndPosition() {
-    if (this.last && this.last.source && this.last.source.end) {
-      this.source = this.source || {};
-      this.source.end = this.source.end || {};
-      Object.assign(this.source.end, this.last.source.end);
-    }
-  };
-  _proto.each = function each(callback) {
-    if (!this.lastEach) {
-      this.lastEach = 0;
-    }
-    if (!this.indexes) {
-      this.indexes = {};
-    }
-    this.lastEach++;
-    var id = this.lastEach;
-    this.indexes[id] = 0;
-    if (!this.length) {
-      return undefined;
-    }
-    var index, result;
-    while (this.indexes[id] < this.length) {
-      index = this.indexes[id];
-      result = callback(this.at(index), index);
-      if (result === false) {
-        break;
+
+    let processed = nodes.map(i => {
+      /* c8 ignore next */
+      if (!i[my]) Container.rebuild(i)
+      i = i.proxyOf
+      if (i.parent) i.parent.removeChild(i)
+      if (i[isClean]) markTreeDirty(i)
+
+      if (!i.raws) i.raws = {}
+      if (typeof i.raws.before === 'undefined') {
+        if (sample && typeof sample.raws.before !== 'undefined') {
+          i.raws.before = sample.raws.before.replace(/\S/g, '')
+        }
       }
-      this.indexes[id] += 1;
-    }
-    delete this.indexes[id];
-    if (result === false) {
-      return false;
-    }
-  };
-  _proto.walk = function walk(callback, depth) {
-    if (depth === void 0) {
-      depth = 0;
-    }
-    // Bound recursion so a pathologically deep node tree raises a catchable
-    // error instead of overflowing the call stack (CVE-2026-9358 / CWE-674).
-    if (depth > _util.MAX_NESTING_DEPTH) {
-      throw new Error("Cannot walk selector: nesting depth exceeds the maximum of " + _util.MAX_NESTING_DEPTH + ".");
-    }
-    return this.each(function (node, i) {
-      var result = callback(node, i);
-      if (result !== false && node.length) {
-        result = node.walk(callback, depth + 1);
-      }
-      if (result === false) {
-        return false;
-      }
-    });
-  };
-  _proto.walkAttributes = function walkAttributes(callback) {
-    var _this2 = this;
-    return this.walk(function (selector) {
-      if (selector.type === types.ATTRIBUTE) {
-        return callback.call(_this2, selector);
-      }
-    });
-  };
-  _proto.walkClasses = function walkClasses(callback) {
-    var _this3 = this;
-    return this.walk(function (selector) {
-      if (selector.type === types.CLASS) {
-        return callback.call(_this3, selector);
-      }
-    });
-  };
-  _proto.walkCombinators = function walkCombinators(callback) {
-    var _this4 = this;
-    return this.walk(function (selector) {
-      if (selector.type === types.COMBINATOR) {
-        return callback.call(_this4, selector);
-      }
-    });
-  };
-  _proto.walkComments = function walkComments(callback) {
-    var _this5 = this;
-    return this.walk(function (selector) {
-      if (selector.type === types.COMMENT) {
-        return callback.call(_this5, selector);
-      }
-    });
-  };
-  _proto.walkIds = function walkIds(callback) {
-    var _this6 = this;
-    return this.walk(function (selector) {
-      if (selector.type === types.ID) {
-        return callback.call(_this6, selector);
-      }
-    });
-  };
-  _proto.walkNesting = function walkNesting(callback) {
-    var _this7 = this;
-    return this.walk(function (selector) {
-      if (selector.type === types.NESTING) {
-        return callback.call(_this7, selector);
-      }
-    });
-  };
-  _proto.walkPseudos = function walkPseudos(callback) {
-    var _this8 = this;
-    return this.walk(function (selector) {
-      if (selector.type === types.PSEUDO) {
-        return callback.call(_this8, selector);
-      }
-    });
-  };
-  _proto.walkTags = function walkTags(callback) {
-    var _this9 = this;
-    return this.walk(function (selector) {
-      if (selector.type === types.TAG) {
-        return callback.call(_this9, selector);
-      }
-    });
-  };
-  _proto.walkUniversals = function walkUniversals(callback) {
-    var _this0 = this;
-    return this.walk(function (selector) {
-      if (selector.type === types.UNIVERSAL) {
-        return callback.call(_this0, selector);
-      }
-    });
-  };
-  _proto.split = function split(callback) {
-    var _this1 = this;
-    var current = [];
-    return this.reduce(function (memo, node, index) {
-      var split = callback.call(_this1, node);
-      current.push(node);
-      if (split) {
-        memo.push(current);
-        current = [];
-      } else if (index === _this1.length - 1) {
-        memo.push(current);
-      }
-      return memo;
-    }, []);
-  };
-  _proto.map = function map(callback) {
-    return this.nodes.map(callback);
-  };
-  _proto.reduce = function reduce(callback, memo) {
-    return this.nodes.reduce(callback, memo);
-  };
-  _proto.every = function every(callback) {
-    return this.nodes.every(callback);
-  };
-  _proto.some = function some(callback) {
-    return this.nodes.some(callback);
-  };
-  _proto.filter = function filter(callback) {
-    return this.nodes.filter(callback);
-  };
-  _proto.sort = function sort(callback) {
-    return this.nodes.sort(callback);
-  };
-  _proto.toString = function toString(options) {
-    if (options === void 0) {
-      options = {};
-    }
-    return this._stringify(options, 0, (0, _util.resolveMaxNestingDepth)(options.maxNestingDepth));
-  };
-  _proto._stringify = function _stringify(options, depth, max) {
-    var _this10 = this;
-    return this.map(function (child) {
-      return _this10._stringifyChild(child, options, depth, max);
-    }).join('');
+      i.parent = this.proxyOf
+      return i
+    })
+
+    return processed
   }
 
-  // Serialize a child node. Historically `toString` used `this.map(String)`,
-  // which leniently coerced anything — including raw arrays inserted via
-  // `replaceWith(array)` / `insertBefore` / `insertAfter` (e.g. Tailwind's
-  // `:merge()` expansion). Fall back to `String(child)` for values that are
-  // not parser nodes so that behaviour is preserved.
-;
-  _proto._stringifyChild = function _stringifyChild(child, options, depth, max) {
-    return typeof child._stringify === 'function' ? child._stringify(options, depth, max) : String(child);
-  };
-  _createClass(Container, [{
-    key: "first",
-    get: function get() {
-      return this.at(0);
+  prepend(...children) {
+    children = children.reverse()
+    for (let child of children) {
+      let nodes = this.normalize(child, this.first, 'prepend').reverse()
+      for (let node of nodes) this.proxyOf.nodes.unshift(node)
+      for (let id in this.indexes) {
+        this.indexes[id] = this.indexes[id] + nodes.length
+      }
     }
-  }, {
-    key: "last",
-    get: function get() {
-      return this.at(this.length - 1);
+
+    this.markDirty()
+
+    return this
+  }
+
+  push(child) {
+    child.parent = this
+    this.proxyOf.nodes.push(child)
+    return this
+  }
+
+  removeAll() {
+    for (let node of this.proxyOf.nodes) node.parent = undefined
+    this.proxyOf.nodes = []
+
+    this.markDirty()
+
+    return this
+  }
+
+  removeChild(child) {
+    child = this.index(child)
+    this.proxyOf.nodes[child].parent = undefined
+    this.proxyOf.nodes.splice(child, 1)
+
+    let index
+    for (let id in this.indexes) {
+      index = this.indexes[id]
+      if (index >= child) {
+        this.indexes[id] = index - 1
+      }
     }
-  }, {
-    key: "length",
-    get: function get() {
-      return this.nodes.length;
+
+    this.markDirty()
+
+    return this
+  }
+
+  replaceValues(pattern, opts, callback) {
+    if (!callback) {
+      callback = opts
+      opts = {}
     }
-  }]);
-  return Container;
-}(_node["default"]);
-module.exports = exports.default;
+
+    this.walkDecls(decl => {
+      if (opts.props && !opts.props.includes(decl.prop)) return
+      if (opts.fast && !decl.value.includes(opts.fast)) return
+
+      decl.value = decl.value.replace(pattern, callback)
+    })
+
+    this.markDirty()
+
+    return this
+  }
+
+  some(condition) {
+    return this.nodes.some(condition)
+  }
+
+  walk(callback) {
+    if (!this.proxyOf.nodes) return undefined
+
+    // An explicit stack instead of recursive `each()` calls to survive
+    // deeply nested trees. Each frame keeps a live `indexes` slot, so
+    // insertion and removal during the walk behave like `each()`: the
+    // slot stays at the current child until its subtree is finished.
+    let stack = [{ iterator: this.getIterator(), node: this.proxyOf }]
+
+    while (stack.length > 0) {
+      let { iterator, node } = stack[stack.length - 1]
+      let index = node.indexes[iterator]
+
+      if (index >= node.proxyOf.nodes.length) {
+        delete node.indexes[iterator]
+        stack.pop()
+        let parent = stack[stack.length - 1]
+        // Finish the parent’s step for the child subtree we just left
+        if (parent) parent.node.indexes[parent.iterator] += 1
+        continue
+      }
+
+      let child = node.proxyOf.nodes[index]
+      let result
+      try {
+        result = callback(child, index)
+      } catch (e) {
+        throw child.addToError(e)
+      }
+      if (result === false) {
+        for (let opened of stack) {
+          delete opened.node.indexes[opened.iterator]
+        }
+        return false
+      }
+      if (child.walk && child.proxyOf.nodes) {
+        stack.push({ iterator: child.getIterator(), node: child })
+      } else {
+        node.indexes[iterator] += 1
+      }
+    }
+
+    return undefined
+  }
+
+  walkAtRules(name, callback) {
+    if (!callback) {
+      callback = name
+      return this.walk((child, i) => {
+        if (child.type === 'atrule') {
+          return callback(child, i)
+        }
+      })
+    }
+    if (name instanceof RegExp) {
+      return this.walk((child, i) => {
+        if (child.type === 'atrule' && name.test(child.name)) {
+          return callback(child, i)
+        }
+      })
+    }
+    return this.walk((child, i) => {
+      if (child.type === 'atrule' && child.name === name) {
+        return callback(child, i)
+      }
+    })
+  }
+
+  walkComments(callback) {
+    return this.walk((child, i) => {
+      if (child.type === 'comment') {
+        return callback(child, i)
+      }
+    })
+  }
+
+  walkDecls(prop, callback) {
+    if (!callback) {
+      callback = prop
+      return this.walk((child, i) => {
+        if (child.type === 'decl') {
+          return callback(child, i)
+        }
+      })
+    }
+    if (prop instanceof RegExp) {
+      return this.walk((child, i) => {
+        if (child.type === 'decl' && prop.test(child.prop)) {
+          return callback(child, i)
+        }
+      })
+    }
+    return this.walk((child, i) => {
+      if (child.type === 'decl' && child.prop === prop) {
+        return callback(child, i)
+      }
+    })
+  }
+
+  walkRules(selector, callback) {
+    if (!callback) {
+      callback = selector
+
+      return this.walk((child, i) => {
+        if (child.type === 'rule') {
+          return callback(child, i)
+        }
+      })
+    }
+    if (selector instanceof RegExp) {
+      return this.walk((child, i) => {
+        if (child.type === 'rule' && selector.test(child.selector)) {
+          return callback(child, i)
+        }
+      })
+    }
+    return this.walk((child, i) => {
+      if (child.type === 'rule' && child.selector === selector) {
+        return callback(child, i)
+      }
+    })
+  }
+}
+
+Container.registerParse = dependant => {
+  parse = dependant
+}
+
+Container.registerRule = dependant => {
+  Rule = dependant
+}
+
+Container.registerAtRule = dependant => {
+  AtRule = dependant
+}
+
+Container.registerRoot = dependant => {
+  Root = dependant
+}
+
+module.exports = Container
+Container.default = Container
+
+/* c8 ignore start */
+Container.rebuild = node => {
+  let stack = [node]
+  while (stack.length > 0) {
+    let next = stack.pop()
+    if (next.type === 'atrule') {
+      Object.setPrototypeOf(next, AtRule.prototype)
+    } else if (next.type === 'rule') {
+      Object.setPrototypeOf(next, Rule.prototype)
+    } else if (next.type === 'decl') {
+      Object.setPrototypeOf(next, Declaration.prototype)
+    } else if (next.type === 'comment') {
+      Object.setPrototypeOf(next, Comment.prototype)
+    } else if (next.type === 'root') {
+      Object.setPrototypeOf(next, Root.prototype)
+    }
+
+    next[my] = true
+
+    if (next.nodes) {
+      for (let child of next.nodes) stack.push(child)
+    }
+  }
+}
+/* c8 ignore stop */

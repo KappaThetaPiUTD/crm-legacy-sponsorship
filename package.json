@@ -1,48 +1,42 @@
 {
-  "name": "postcss-js",
-  "version": "4.1.0",
-  "description": "PostCSS for CSS-in-JS and styles in JS objects",
-  "keywords": [
-    "postcss",
-    "postcss-runner",
-    "js",
-    "inline",
-    "react",
-    "css",
-    "cssinjs"
-  ],
-  "author": "Andrey Sitnik <andrey@sitnik.ru>",
+  "name": "object-assign",
+  "version": "4.1.1",
+  "description": "ES2015 `Object.assign()` ponyfill",
   "license": "MIT",
-  "repository": "postcss/postcss-js",
+  "repository": "sindresorhus/object-assign",
+  "author": {
+    "name": "Sindre Sorhus",
+    "email": "sindresorhus@gmail.com",
+    "url": "sindresorhus.com"
+  },
   "engines": {
-    "node": "^12 || ^14 || >= 16"
+    "node": ">=0.10.0"
   },
-  "exports": {
-    ".": {
-      "require": "./index.js",
-      "import": "./index.mjs"
-    },
-    "./package.json": "./package.json",
-    "./async": "./async.js",
-    "./objectifier": "./objectifier.js",
-    "./parser": "./parser.js",
-    "./process-result": "./process-result.js",
-    "./sync": "./sync.js"
+  "scripts": {
+    "test": "xo && ava",
+    "bench": "matcha bench.js"
   },
-  "funding": [
-    {
-      "type": "opencollective",
-      "url": "https://opencollective.com/postcss/"
-    },
-    {
-      "type": "github",
-      "url": "https://github.com/sponsors/ai"
-    }
+  "files": [
+    "index.js"
   ],
-  "peerDependencies": {
-    "postcss": "^8.4.21"
-  },
-  "dependencies": {
-    "camelcase-css": "^2.0.1"
+  "keywords": [
+    "object",
+    "assign",
+    "extend",
+    "properties",
+    "es2015",
+    "ecmascript",
+    "harmony",
+    "ponyfill",
+    "prollyfill",
+    "polyfill",
+    "shim",
+    "browser"
+  ],
+  "devDependencies": {
+    "ava": "^0.16.0",
+    "lodash": "^4.16.4",
+    "matcha": "^0.7.0",
+    "xo": "^0.16.0"
   }
 }

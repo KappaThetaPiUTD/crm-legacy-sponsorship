@@ -1,65 +1,82 @@
-// based on @types/postcss-load-config@2.0.1
-// Type definitions for postcss-load-config 2.1
-import Processor from 'postcss/lib/processor'
-import { Plugin, ProcessOptions, Transformer } from 'postcss'
-import { Options as ConfigOptions } from 'lilconfig'
+/* (c) 2015 Ari Porad (@ariporad) <http://ariporad.com>. License: ariporad.mit-license.org */
 
-declare function postcssrc(
-  ctx?: postcssrc.ConfigContext,
-  path?: string,
-  options?: ConfigOptions
-): Promise<postcssrc.Result>
+/**
+ * The hook. Accepts the code of the module and the filename.
+ */
+declare type Hook = (code: string, filename: string) => string;
 
-declare namespace postcssrc {
-  // In the ConfigContext, these three options can be instances of the
-  // appropriate class, or strings. If they are strings, postcss-load-config will
-  // require() them and pass the instances along.
-  export interface ProcessOptionsPreload {
-    parser?: string | ProcessOptions['parser']
-    stringifier?: string | ProcessOptions['stringifier']
-    syntax?: string | ProcessOptions['syntax']
-  }
+/**
+ * A matcher function, will be called with path to a file.
+ *
+ * Should return truthy if the file should be hooked, falsy otherwise.
+ */
+declare type Matcher = (path: string) => boolean;
 
-  // The remaining ProcessOptions, sans the three above.
-  export type RemainingProcessOptions = Pick<
-    ProcessOptions,
-    Exclude<keyof ProcessOptions, keyof ProcessOptionsPreload>
-  >
+/**
+ * Reverts the hook when called.
+ */
+declare type RevertFunction = () => void;
+interface Options {
+  /**
+   * The extensions to hook. Should start with '.' (ex. ['.js']).
+   *
+   * Takes precedence over `exts`, `extension` and `ext`.
+   *
+   * @alias exts
+   * @alias extension
+   * @alias ext
+   * @default ['.js']
+   */
+  extensions?: ReadonlyArray<string> | string;
 
-  // Additional context options that postcss-load-config understands.
-  export interface Context {
-    cwd?: string
-    env?: string
-  }
+  /**
+   * The extensions to hook. Should start with '.' (ex. ['.js']).
+   *
+   * Takes precedence over `extension` and `ext`.
+   *
+   * @alias extension
+   * @alias ext
+   * @default ['.js']
+   */
+  exts?: ReadonlyArray<string> | string;
 
-  // The full shape of the ConfigContext.
-  export type ConfigContext = Context &
-    ProcessOptionsPreload &
-    RemainingProcessOptions
+  /**
+   * The extensions to hook. Should start with '.' (ex. ['.js']).
+   *
+   * Takes precedence over `ext`.
+   *
+   * @alias ext
+   * @default ['.js']
+   */
+  extension?: ReadonlyArray<string> | string;
 
-  // Result of postcssrc is a Promise containing the filename plus the options
-  // and plugins that are ready to pass on to postcss.
-  export type ResultPlugin = Plugin | Transformer | Processor
+  /**
+   * The extensions to hook. Should start with '.' (ex. ['.js']).
+   *
+   * @default ['.js']
+   */
+  ext?: ReadonlyArray<string> | string;
 
-  export interface Result {
-    file: string
-    options: ProcessOptions
-    plugins: ResultPlugin[]
-  }
+  /**
+   * A matcher function, will be called with path to a file.
+   *
+   * Should return truthy if the file should be hooked, falsy otherwise.
+   */
+  matcher?: Matcher | null;
 
-  export type ConfigPlugin = Transformer | Plugin | Processor
-
-  export interface Config {
-    parser?: string | ProcessOptions['parser'] | false
-    stringifier?: string | ProcessOptions['stringifier'] | false
-    syntax?: string | ProcessOptions['syntax'] | false
-    map?: string | false
-    from?: string
-    to?: string
-    plugins?: Array<ConfigPlugin | false> | Record<string, object | false>
-  }
-
-  export type ConfigFn = (ctx: ConfigContext) => Config | Promise<Config>
+  /**
+   * Auto-ignore node_modules. Independent of any matcher.
+   *
+   * @default true
+   */
+  ignoreNodeModules?: boolean;
 }
 
-export = postcssrc
+/**
+ * Add a require hook.
+ *
+ * @param hook The hook. Accepts the code of the module and the filename. Required.
+ * @returns The `revert` function. Reverts the hook when called.
+ */
+export declare function addHook(hook: Hook, opts?: Options): RevertFunction;
+export {};

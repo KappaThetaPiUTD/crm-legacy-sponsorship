@@ -1,22 +1,42 @@
-# PostCSS JS
+# path-parse [![Build Status](https://travis-ci.org/jbgutierrez/path-parse.svg?branch=master)](https://travis-ci.org/jbgutierrez/path-parse)
 
-<img align="right" width="135" height="95"
-     title="Philosopher’s stone, logo of PostCSS"
-     src="https://postcss.org/logo-leftp.svg">
+> Node.js [`path.parse(pathString)`](https://nodejs.org/api/path.html#path_path_parse_pathstring) [ponyfill](https://ponyfill.com).
 
-[PostCSS] for CSS-in-JS and styles in JS objects.
+## Install
 
-For example, to use [Stylelint] or [RTLCSS] plugins in your workflow.
+```
+$ npm install --save path-parse
+```
 
-<a href="https://evilmartians.com/?utm_source=postcss-js">
-  <img src="https://evilmartians.com/badges/sponsored-by-evil-martians.svg"
-       alt="Sponsored by Evil Martians" width="236" height="54">
-</a>
+## Usage
 
-[Stylelint]: https://github.com/stylelint/stylelint
-[PostCSS]:   https://github.com/postcss/postcss
-[RTLCSS]:    https://github.com/MohammadYounes/rtlcss
+```js
+var pathParse = require('path-parse');
 
+pathParse('/home/user/dir/file.txt');
+//=> {
+//       root : "/",
+//       dir : "/home/user/dir",
+//       base : "file.txt",
+//       ext : ".txt",
+//       name : "file"
+//   }
+```
 
-## Docs
-Read full docs **[here](https://github.com/postcss/postcss-js#readme)**.
+## API
+
+See [`path.parse(pathString)`](https://nodejs.org/api/path.html#path_path_parse_pathstring) docs.
+
+### pathParse(path)
+
+### pathParse.posix(path)
+
+The Posix specific version.
+
+### pathParse.win32(path)
+
+The Windows specific version.
+
+## License
+
+MIT © [Javier Blanco](http://jbgutierrez.info)
