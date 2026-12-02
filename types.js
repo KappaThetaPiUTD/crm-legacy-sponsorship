@@ -1,566 +1,361 @@
-"use strict";
+// Generated file, do not edit! Run "yarn generate" to re-generate this file.
+/* istanbul ignore file */
 /**
- * This module defines nodes used to define types and validations for objects and interfaces.
+ * Enum of all token types, with bit fields to signify meaningful properties.
  */
-// tslint:disable:no-shadowed-variable prefer-for-of
-var __extends = (this && this.__extends) || (function () {
-    var extendStatics = function (d, b) {
-        extendStatics = Object.setPrototypeOf ||
-            ({ __proto__: [] } instanceof Array && function (d, b) { d.__proto__ = b; }) ||
-            function (d, b) { for (var p in b) if (b.hasOwnProperty(p)) d[p] = b[p]; };
-        return extendStatics(d, b);
-    };
-    return function (d, b) {
-        extendStatics(d, b);
-        function __() { this.constructor = d; }
-        d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());
-    };
-})();
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.basicTypes = exports.BasicType = exports.TParamList = exports.TParam = exports.param = exports.TFunc = exports.func = exports.TProp = exports.TOptional = exports.opt = exports.TIface = exports.iface = exports.TEnumLiteral = exports.enumlit = exports.TEnumType = exports.enumtype = exports.TIntersection = exports.intersection = exports.TUnion = exports.union = exports.TTuple = exports.tuple = exports.TArray = exports.array = exports.TLiteral = exports.lit = exports.TName = exports.name = exports.TType = void 0;
-var util_1 = require("./util");
-/** Node that represents a type. */
-var TType = /** @class */ (function () {
-    function TType() {
-    }
-    return TType;
-}());
-exports.TType = TType;
-/** Parses a type spec into a TType node. */
-function parseSpec(typeSpec) {
-    return typeof typeSpec === "string" ? name(typeSpec) : typeSpec;
-}
-function getNamedType(suite, name) {
-    var ttype = suite[name];
-    if (!ttype) {
-        throw new Error("Unknown type " + name);
-    }
-    return ttype;
-}
-/**
- * Defines a type name, either built-in, or defined in this suite. It can typically be included in
- * the specs as just a plain string.
- */
-function name(value) { return new TName(value); }
-exports.name = name;
-var TName = /** @class */ (function (_super) {
-    __extends(TName, _super);
-    function TName(name) {
-        var _this = _super.call(this) || this;
-        _this.name = name;
-        _this._failMsg = "is not a " + name;
-        return _this;
-    }
-    TName.prototype.getChecker = function (suite, strict, allowedProps) {
-        var _this = this;
-        var ttype = getNamedType(suite, this.name);
-        var checker = ttype.getChecker(suite, strict, allowedProps);
-        if (ttype instanceof BasicType || ttype instanceof TName) {
-            return checker;
-        }
-        // For complex types, add an additional "is not a <Type>" message on failure.
-        return function (value, ctx) { return checker(value, ctx) ? true : ctx.fail(null, _this._failMsg, 0); };
-    };
-    return TName;
-}(TType));
-exports.TName = TName;
-/**
- * Defines a literal value, e.g. lit('hello') or lit(123).
- */
-function lit(value) { return new TLiteral(value); }
-exports.lit = lit;
-var TLiteral = /** @class */ (function (_super) {
-    __extends(TLiteral, _super);
-    function TLiteral(value) {
-        var _this = _super.call(this) || this;
-        _this.value = value;
-        _this.name = JSON.stringify(value);
-        _this._failMsg = "is not " + _this.name;
-        return _this;
-    }
-    TLiteral.prototype.getChecker = function (suite, strict) {
-        var _this = this;
-        return function (value, ctx) { return (value === _this.value) ? true : ctx.fail(null, _this._failMsg, -1); };
-    };
-    return TLiteral;
-}(TType));
-exports.TLiteral = TLiteral;
-/**
- * Defines an array type, e.g. array('number').
- */
-function array(typeSpec) { return new TArray(parseSpec(typeSpec)); }
-exports.array = array;
-var TArray = /** @class */ (function (_super) {
-    __extends(TArray, _super);
-    function TArray(ttype) {
-        var _this = _super.call(this) || this;
-        _this.ttype = ttype;
-        return _this;
-    }
-    TArray.prototype.getChecker = function (suite, strict) {
-        var itemChecker = this.ttype.getChecker(suite, strict);
-        return function (value, ctx) {
-            if (!Array.isArray(value)) {
-                return ctx.fail(null, "is not an array", 0);
-            }
-            for (var i = 0; i < value.length; i++) {
-                var ok = itemChecker(value[i], ctx);
-                if (!ok) {
-                    return ctx.fail(i, null, 1);
-                }
-            }
-            return true;
-        };
-    };
-    return TArray;
-}(TType));
-exports.TArray = TArray;
-/**
- * Defines a tuple type, e.g. tuple('string', 'number').
- */
-function tuple() {
-    var typeSpec = [];
-    for (var _i = 0; _i < arguments.length; _i++) {
-        typeSpec[_i] = arguments[_i];
-    }
-    return new TTuple(typeSpec.map(function (t) { return parseSpec(t); }));
-}
-exports.tuple = tuple;
-var TTuple = /** @class */ (function (_super) {
-    __extends(TTuple, _super);
-    function TTuple(ttypes) {
-        var _this = _super.call(this) || this;
-        _this.ttypes = ttypes;
-        return _this;
-    }
-    TTuple.prototype.getChecker = function (suite, strict) {
-        var itemCheckers = this.ttypes.map(function (t) { return t.getChecker(suite, strict); });
-        var checker = function (value, ctx) {
-            if (!Array.isArray(value)) {
-                return ctx.fail(null, "is not an array", 0);
-            }
-            for (var i = 0; i < itemCheckers.length; i++) {
-                var ok = itemCheckers[i](value[i], ctx);
-                if (!ok) {
-                    return ctx.fail(i, null, 1);
-                }
-            }
-            return true;
-        };
-        if (!strict) {
-            return checker;
-        }
-        return function (value, ctx) {
-            if (!checker(value, ctx)) {
-                return false;
-            }
-            return value.length <= itemCheckers.length ? true :
-                ctx.fail(itemCheckers.length, "is extraneous", 2);
-        };
-    };
-    return TTuple;
-}(TType));
-exports.TTuple = TTuple;
-/**
- * Defines a union type, e.g. union('number', 'null').
- */
-function union() {
-    var typeSpec = [];
-    for (var _i = 0; _i < arguments.length; _i++) {
-        typeSpec[_i] = arguments[_i];
-    }
-    return new TUnion(typeSpec.map(function (t) { return parseSpec(t); }));
-}
-exports.union = union;
-var TUnion = /** @class */ (function (_super) {
-    __extends(TUnion, _super);
-    function TUnion(ttypes) {
-        var _this = _super.call(this) || this;
-        _this.ttypes = ttypes;
-        var names = ttypes.map(function (t) { return t instanceof TName || t instanceof TLiteral ? t.name : null; })
-            .filter(function (n) { return n; });
-        var otherTypes = ttypes.length - names.length;
-        if (names.length) {
-            if (otherTypes > 0) {
-                names.push(otherTypes + " more");
-            }
-            _this._failMsg = "is none of " + names.join(", ");
-        }
-        else {
-            _this._failMsg = "is none of " + otherTypes + " types";
-        }
-        return _this;
-    }
-    TUnion.prototype.getChecker = function (suite, strict) {
-        var _this = this;
-        var itemCheckers = this.ttypes.map(function (t) { return t.getChecker(suite, strict); });
-        return function (value, ctx) {
-            var ur = ctx.unionResolver();
-            for (var i = 0; i < itemCheckers.length; i++) {
-                var ok = itemCheckers[i](value, ur.createContext());
-                if (ok) {
-                    return true;
-                }
-            }
-            ctx.resolveUnion(ur);
-            return ctx.fail(null, _this._failMsg, 0);
-        };
-    };
-    return TUnion;
-}(TType));
-exports.TUnion = TUnion;
-/**
- * Defines an intersection type, e.g. intersection('number', 'null').
- */
-function intersection() {
-    var typeSpec = [];
-    for (var _i = 0; _i < arguments.length; _i++) {
-        typeSpec[_i] = arguments[_i];
-    }
-    return new TIntersection(typeSpec.map(function (t) { return parseSpec(t); }));
-}
-exports.intersection = intersection;
-var TIntersection = /** @class */ (function (_super) {
-    __extends(TIntersection, _super);
-    function TIntersection(ttypes) {
-        var _this = _super.call(this) || this;
-        _this.ttypes = ttypes;
-        return _this;
-    }
-    TIntersection.prototype.getChecker = function (suite, strict) {
-        var allowedProps = new Set();
-        var itemCheckers = this.ttypes.map(function (t) { return t.getChecker(suite, strict, allowedProps); });
-        return function (value, ctx) {
-            var ok = itemCheckers.every(function (checker) { return checker(value, ctx); });
-            if (ok) {
-                return true;
-            }
-            return ctx.fail(null, null, 0);
-        };
-    };
-    return TIntersection;
-}(TType));
-exports.TIntersection = TIntersection;
-/**
- * Defines an enum type, e.g. enum({'A': 1, 'B': 2}).
- */
-function enumtype(values) {
-    return new TEnumType(values);
-}
-exports.enumtype = enumtype;
-var TEnumType = /** @class */ (function (_super) {
-    __extends(TEnumType, _super);
-    function TEnumType(members) {
-        var _this = _super.call(this) || this;
-        _this.members = members;
-        _this.validValues = new Set();
-        _this._failMsg = "is not a valid enum value";
-        _this.validValues = new Set(Object.keys(members).map(function (name) { return members[name]; }));
-        return _this;
-    }
-    TEnumType.prototype.getChecker = function (suite, strict) {
-        var _this = this;
-        return function (value, ctx) {
-            return (_this.validValues.has(value) ? true : ctx.fail(null, _this._failMsg, 0));
-        };
-    };
-    return TEnumType;
-}(TType));
-exports.TEnumType = TEnumType;
-/**
- * Defines a literal enum value, such as Direction.Up, specified as enumlit("Direction", "Up").
- */
-function enumlit(name, prop) {
-    return new TEnumLiteral(name, prop);
-}
-exports.enumlit = enumlit;
-var TEnumLiteral = /** @class */ (function (_super) {
-    __extends(TEnumLiteral, _super);
-    function TEnumLiteral(enumName, prop) {
-        var _this = _super.call(this) || this;
-        _this.enumName = enumName;
-        _this.prop = prop;
-        _this._failMsg = "is not " + enumName + "." + prop;
-        return _this;
-    }
-    TEnumLiteral.prototype.getChecker = function (suite, strict) {
-        var _this = this;
-        var ttype = getNamedType(suite, this.enumName);
-        if (!(ttype instanceof TEnumType)) {
-            throw new Error("Type " + this.enumName + " used in enumlit is not an enum type");
-        }
-        var val = ttype.members[this.prop];
-        if (!ttype.members.hasOwnProperty(this.prop)) {
-            throw new Error("Unknown value " + this.enumName + "." + this.prop + " used in enumlit");
-        }
-        return function (value, ctx) { return (value === val) ? true : ctx.fail(null, _this._failMsg, -1); };
-    };
-    return TEnumLiteral;
-}(TType));
-exports.TEnumLiteral = TEnumLiteral;
-function makeIfaceProps(props) {
-    return Object.keys(props).map(function (name) { return makeIfaceProp(name, props[name]); });
-}
-function makeIfaceProp(name, prop) {
-    return prop instanceof TOptional ?
-        new TProp(name, prop.ttype, true) :
-        new TProp(name, parseSpec(prop), false);
-}
-/**
- * Defines an interface. The first argument is an array of interfaces that it extends, and the
- * second is an array of properties.
- */
-function iface(bases, props) {
-    return new TIface(bases, makeIfaceProps(props));
-}
-exports.iface = iface;
-var TIface = /** @class */ (function (_super) {
-    __extends(TIface, _super);
-    function TIface(bases, props) {
-        var _this = _super.call(this) || this;
-        _this.bases = bases;
-        _this.props = props;
-        _this.propSet = new Set(props.map(function (p) { return p.name; }));
-        return _this;
-    }
-    TIface.prototype.getChecker = function (suite, strict, allowedProps) {
-        var _this = this;
-        var baseCheckers = this.bases.map(function (b) { return getNamedType(suite, b).getChecker(suite, strict); });
-        var propCheckers = this.props.map(function (prop) { return prop.ttype.getChecker(suite, strict); });
-        var testCtx = new util_1.NoopContext();
-        // Consider a prop required if it's not optional AND does not allow for undefined as a value.
-        var isPropRequired = this.props.map(function (prop, i) {
-            return !prop.isOpt && !propCheckers[i](undefined, testCtx);
-        });
-        var checker = function (value, ctx) {
-            if (typeof value !== "object" || value === null) {
-                return ctx.fail(null, "is not an object", 0);
-            }
-            for (var i = 0; i < baseCheckers.length; i++) {
-                if (!baseCheckers[i](value, ctx)) {
-                    return false;
-                }
-            }
-            for (var i = 0; i < propCheckers.length; i++) {
-                var name_1 = _this.props[i].name;
-                var v = value[name_1];
-                if (v === undefined) {
-                    if (isPropRequired[i]) {
-                        return ctx.fail(name_1, "is missing", 1);
-                    }
-                }
-                else {
-                    var ok = propCheckers[i](v, ctx);
-                    if (!ok) {
-                        return ctx.fail(name_1, null, 1);
-                    }
-                }
-            }
-            return true;
-        };
-        if (!strict) {
-            return checker;
-        }
-        var propSet = this.propSet;
-        if (allowedProps) {
-            this.propSet.forEach(function (prop) { return allowedProps.add(prop); });
-            propSet = allowedProps;
-        }
-        // In strict mode, check also for unknown enumerable properties.
-        return function (value, ctx) {
-            if (!checker(value, ctx)) {
-                return false;
-            }
-            for (var prop in value) {
-                if (!propSet.has(prop)) {
-                    return ctx.fail(prop, "is extraneous", 2);
-                }
-            }
-            return true;
-        };
-    };
-    return TIface;
-}(TType));
-exports.TIface = TIface;
-/**
- * Defines an optional property on an interface.
- */
-function opt(typeSpec) { return new TOptional(parseSpec(typeSpec)); }
-exports.opt = opt;
-var TOptional = /** @class */ (function (_super) {
-    __extends(TOptional, _super);
-    function TOptional(ttype) {
-        var _this = _super.call(this) || this;
-        _this.ttype = ttype;
-        return _this;
-    }
-    TOptional.prototype.getChecker = function (suite, strict) {
-        var itemChecker = this.ttype.getChecker(suite, strict);
-        return function (value, ctx) {
-            return value === undefined || itemChecker(value, ctx);
-        };
-    };
-    return TOptional;
-}(TType));
-exports.TOptional = TOptional;
-/**
- * Defines a property in an interface.
- */
-var TProp = /** @class */ (function () {
-    function TProp(name, ttype, isOpt) {
-        this.name = name;
-        this.ttype = ttype;
-        this.isOpt = isOpt;
-    }
-    return TProp;
-}());
-exports.TProp = TProp;
-/**
- * Defines a function. The first argument declares the function's return type, the rest declare
- * its parameters.
- */
-function func(resultSpec) {
-    var params = [];
-    for (var _i = 1; _i < arguments.length; _i++) {
-        params[_i - 1] = arguments[_i];
-    }
-    return new TFunc(new TParamList(params), parseSpec(resultSpec));
-}
-exports.func = func;
-var TFunc = /** @class */ (function (_super) {
-    __extends(TFunc, _super);
-    function TFunc(paramList, result) {
-        var _this = _super.call(this) || this;
-        _this.paramList = paramList;
-        _this.result = result;
-        return _this;
-    }
-    TFunc.prototype.getChecker = function (suite, strict) {
-        return function (value, ctx) {
-            return typeof value === "function" ? true : ctx.fail(null, "is not a function", 0);
-        };
-    };
-    return TFunc;
-}(TType));
-exports.TFunc = TFunc;
-/**
- * Defines a function parameter.
- */
-function param(name, typeSpec, isOpt) {
-    return new TParam(name, parseSpec(typeSpec), Boolean(isOpt));
-}
-exports.param = param;
-var TParam = /** @class */ (function () {
-    function TParam(name, ttype, isOpt) {
-        this.name = name;
-        this.ttype = ttype;
-        this.isOpt = isOpt;
-    }
-    return TParam;
-}());
-exports.TParam = TParam;
-/**
- * Defines a function parameter list.
- */
-var TParamList = /** @class */ (function (_super) {
-    __extends(TParamList, _super);
-    function TParamList(params) {
-        var _this = _super.call(this) || this;
-        _this.params = params;
-        return _this;
-    }
-    TParamList.prototype.getChecker = function (suite, strict) {
-        var _this = this;
-        var itemCheckers = this.params.map(function (t) { return t.ttype.getChecker(suite, strict); });
-        var testCtx = new util_1.NoopContext();
-        var isParamRequired = this.params.map(function (param, i) {
-            return !param.isOpt && !itemCheckers[i](undefined, testCtx);
-        });
-        var checker = function (value, ctx) {
-            if (!Array.isArray(value)) {
-                return ctx.fail(null, "is not an array", 0);
-            }
-            for (var i = 0; i < itemCheckers.length; i++) {
-                var p = _this.params[i];
-                if (value[i] === undefined) {
-                    if (isParamRequired[i]) {
-                        return ctx.fail(p.name, "is missing", 1);
-                    }
-                }
-                else {
-                    var ok = itemCheckers[i](value[i], ctx);
-                    if (!ok) {
-                        return ctx.fail(p.name, null, 1);
-                    }
-                }
-            }
-            return true;
-        };
-        if (!strict) {
-            return checker;
-        }
-        return function (value, ctx) {
-            if (!checker(value, ctx)) {
-                return false;
-            }
-            return value.length <= itemCheckers.length ? true :
-                ctx.fail(itemCheckers.length, "is extraneous", 2);
-        };
-    };
-    return TParamList;
-}(TType));
-exports.TParamList = TParamList;
-/**
- * Single TType implementation for all basic built-in types.
- */
-var BasicType = /** @class */ (function (_super) {
-    __extends(BasicType, _super);
-    function BasicType(validator, message) {
-        var _this = _super.call(this) || this;
-        _this.validator = validator;
-        _this.message = message;
-        return _this;
-    }
-    BasicType.prototype.getChecker = function (suite, strict) {
-        var _this = this;
-        return function (value, ctx) { return _this.validator(value) ? true : ctx.fail(null, _this.message, 0); };
-    };
-    return BasicType;
-}(TType));
-exports.BasicType = BasicType;
-/**
- * Defines the suite of basic types.
- */
-exports.basicTypes = {
-    any: new BasicType(function (v) { return true; }, "is invalid"),
-    number: new BasicType(function (v) { return (typeof v === "number"); }, "is not a number"),
-    object: new BasicType(function (v) { return (typeof v === "object" && v); }, "is not an object"),
-    boolean: new BasicType(function (v) { return (typeof v === "boolean"); }, "is not a boolean"),
-    string: new BasicType(function (v) { return (typeof v === "string"); }, "is not a string"),
-    symbol: new BasicType(function (v) { return (typeof v === "symbol"); }, "is not a symbol"),
-    void: new BasicType(function (v) { return (v == null); }, "is not void"),
-    undefined: new BasicType(function (v) { return (v === undefined); }, "is not undefined"),
-    null: new BasicType(function (v) { return (v === null); }, "is not null"),
-    never: new BasicType(function (v) { return false; }, "is unexpected"),
-    Date: new BasicType(getIsNativeChecker("[object Date]"), "is not a Date"),
-    RegExp: new BasicType(getIsNativeChecker("[object RegExp]"), "is not a RegExp"),
-};
-// This approach for checking native object types mirrors that of lodash. Its advantage over
-// `isinstance` is that it can still return true for native objects created in different JS
-// execution environments.
-var nativeToString = Object.prototype.toString;
-function getIsNativeChecker(tag) {
-    return function (v) { return typeof v === "object" && v && nativeToString.call(v) === tag; };
-}
-if (typeof Buffer !== "undefined") {
-    exports.basicTypes.Buffer = new BasicType(function (v) { return Buffer.isBuffer(v); }, "is not a Buffer");
-}
-var _loop_1 = function (array_1) {
-    exports.basicTypes[array_1.name] = new BasicType(function (v) { return (v instanceof array_1); }, "is not a " + array_1.name);
-};
-// Support typed arrays of various flavors
-for (var _i = 0, _a = [Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array,
-    Int32Array, Uint32Array, Float32Array, Float64Array, ArrayBuffer]; _i < _a.length; _i++) {
-    var array_1 = _a[_i];
-    _loop_1(array_1);
+export var TokenType; (function (TokenType) {
+  // Precedence 0 means not an operator; otherwise it is a positive number up to 12.
+  const PRECEDENCE_MASK = 0xf; TokenType[TokenType["PRECEDENCE_MASK"] = PRECEDENCE_MASK] = "PRECEDENCE_MASK";
+  const IS_KEYWORD = 1 << 4; TokenType[TokenType["IS_KEYWORD"] = IS_KEYWORD] = "IS_KEYWORD";
+  const IS_ASSIGN = 1 << 5; TokenType[TokenType["IS_ASSIGN"] = IS_ASSIGN] = "IS_ASSIGN";
+  const IS_RIGHT_ASSOCIATIVE = 1 << 6; TokenType[TokenType["IS_RIGHT_ASSOCIATIVE"] = IS_RIGHT_ASSOCIATIVE] = "IS_RIGHT_ASSOCIATIVE";
+  const IS_PREFIX = 1 << 7; TokenType[TokenType["IS_PREFIX"] = IS_PREFIX] = "IS_PREFIX";
+  const IS_POSTFIX = 1 << 8; TokenType[TokenType["IS_POSTFIX"] = IS_POSTFIX] = "IS_POSTFIX";
+  const IS_EXPRESSION_START = 1 << 9; TokenType[TokenType["IS_EXPRESSION_START"] = IS_EXPRESSION_START] = "IS_EXPRESSION_START";
+
+  const num = 512; TokenType[TokenType["num"] = num] = "num"; // num startsExpr
+  const bigint = 1536; TokenType[TokenType["bigint"] = bigint] = "bigint"; // bigint startsExpr
+  const decimal = 2560; TokenType[TokenType["decimal"] = decimal] = "decimal"; // decimal startsExpr
+  const regexp = 3584; TokenType[TokenType["regexp"] = regexp] = "regexp"; // regexp startsExpr
+  const string = 4608; TokenType[TokenType["string"] = string] = "string"; // string startsExpr
+  const name = 5632; TokenType[TokenType["name"] = name] = "name"; // name startsExpr
+  const eof = 6144; TokenType[TokenType["eof"] = eof] = "eof"; // eof
+  const bracketL = 7680; TokenType[TokenType["bracketL"] = bracketL] = "bracketL"; // [ startsExpr
+  const bracketR = 8192; TokenType[TokenType["bracketR"] = bracketR] = "bracketR"; // ]
+  const braceL = 9728; TokenType[TokenType["braceL"] = braceL] = "braceL"; // { startsExpr
+  const braceBarL = 10752; TokenType[TokenType["braceBarL"] = braceBarL] = "braceBarL"; // {| startsExpr
+  const braceR = 11264; TokenType[TokenType["braceR"] = braceR] = "braceR"; // }
+  const braceBarR = 12288; TokenType[TokenType["braceBarR"] = braceBarR] = "braceBarR"; // |}
+  const parenL = 13824; TokenType[TokenType["parenL"] = parenL] = "parenL"; // ( startsExpr
+  const parenR = 14336; TokenType[TokenType["parenR"] = parenR] = "parenR"; // )
+  const comma = 15360; TokenType[TokenType["comma"] = comma] = "comma"; // ,
+  const semi = 16384; TokenType[TokenType["semi"] = semi] = "semi"; // ;
+  const colon = 17408; TokenType[TokenType["colon"] = colon] = "colon"; // :
+  const doubleColon = 18432; TokenType[TokenType["doubleColon"] = doubleColon] = "doubleColon"; // ::
+  const dot = 19456; TokenType[TokenType["dot"] = dot] = "dot"; // .
+  const question = 20480; TokenType[TokenType["question"] = question] = "question"; // ?
+  const questionDot = 21504; TokenType[TokenType["questionDot"] = questionDot] = "questionDot"; // ?.
+  const arrow = 22528; TokenType[TokenType["arrow"] = arrow] = "arrow"; // =>
+  const template = 23552; TokenType[TokenType["template"] = template] = "template"; // template
+  const ellipsis = 24576; TokenType[TokenType["ellipsis"] = ellipsis] = "ellipsis"; // ...
+  const backQuote = 25600; TokenType[TokenType["backQuote"] = backQuote] = "backQuote"; // `
+  const dollarBraceL = 27136; TokenType[TokenType["dollarBraceL"] = dollarBraceL] = "dollarBraceL"; // ${ startsExpr
+  const at = 27648; TokenType[TokenType["at"] = at] = "at"; // @
+  const hash = 29184; TokenType[TokenType["hash"] = hash] = "hash"; // # startsExpr
+  const eq = 29728; TokenType[TokenType["eq"] = eq] = "eq"; // = isAssign
+  const assign = 30752; TokenType[TokenType["assign"] = assign] = "assign"; // _= isAssign
+  const preIncDec = 32640; TokenType[TokenType["preIncDec"] = preIncDec] = "preIncDec"; // ++/-- prefix postfix startsExpr
+  const postIncDec = 33664; TokenType[TokenType["postIncDec"] = postIncDec] = "postIncDec"; // ++/-- prefix postfix startsExpr
+  const bang = 34432; TokenType[TokenType["bang"] = bang] = "bang"; // ! prefix startsExpr
+  const tilde = 35456; TokenType[TokenType["tilde"] = tilde] = "tilde"; // ~ prefix startsExpr
+  const pipeline = 35841; TokenType[TokenType["pipeline"] = pipeline] = "pipeline"; // |> prec:1
+  const nullishCoalescing = 36866; TokenType[TokenType["nullishCoalescing"] = nullishCoalescing] = "nullishCoalescing"; // ?? prec:2
+  const logicalOR = 37890; TokenType[TokenType["logicalOR"] = logicalOR] = "logicalOR"; // || prec:2
+  const logicalAND = 38915; TokenType[TokenType["logicalAND"] = logicalAND] = "logicalAND"; // && prec:3
+  const bitwiseOR = 39940; TokenType[TokenType["bitwiseOR"] = bitwiseOR] = "bitwiseOR"; // | prec:4
+  const bitwiseXOR = 40965; TokenType[TokenType["bitwiseXOR"] = bitwiseXOR] = "bitwiseXOR"; // ^ prec:5
+  const bitwiseAND = 41990; TokenType[TokenType["bitwiseAND"] = bitwiseAND] = "bitwiseAND"; // & prec:6
+  const equality = 43015; TokenType[TokenType["equality"] = equality] = "equality"; // ==/!= prec:7
+  const lessThan = 44040; TokenType[TokenType["lessThan"] = lessThan] = "lessThan"; // < prec:8
+  const greaterThan = 45064; TokenType[TokenType["greaterThan"] = greaterThan] = "greaterThan"; // > prec:8
+  const relationalOrEqual = 46088; TokenType[TokenType["relationalOrEqual"] = relationalOrEqual] = "relationalOrEqual"; // <=/>= prec:8
+  const bitShiftL = 47113; TokenType[TokenType["bitShiftL"] = bitShiftL] = "bitShiftL"; // << prec:9
+  const bitShiftR = 48137; TokenType[TokenType["bitShiftR"] = bitShiftR] = "bitShiftR"; // >>/>>> prec:9
+  const plus = 49802; TokenType[TokenType["plus"] = plus] = "plus"; // + prec:10 prefix startsExpr
+  const minus = 50826; TokenType[TokenType["minus"] = minus] = "minus"; // - prec:10 prefix startsExpr
+  const modulo = 51723; TokenType[TokenType["modulo"] = modulo] = "modulo"; // % prec:11 startsExpr
+  const star = 52235; TokenType[TokenType["star"] = star] = "star"; // * prec:11
+  const slash = 53259; TokenType[TokenType["slash"] = slash] = "slash"; // / prec:11
+  const exponent = 54348; TokenType[TokenType["exponent"] = exponent] = "exponent"; // ** prec:12 rightAssociative
+  const jsxName = 55296; TokenType[TokenType["jsxName"] = jsxName] = "jsxName"; // jsxName
+  const jsxText = 56320; TokenType[TokenType["jsxText"] = jsxText] = "jsxText"; // jsxText
+  const jsxEmptyText = 57344; TokenType[TokenType["jsxEmptyText"] = jsxEmptyText] = "jsxEmptyText"; // jsxEmptyText
+  const jsxTagStart = 58880; TokenType[TokenType["jsxTagStart"] = jsxTagStart] = "jsxTagStart"; // jsxTagStart startsExpr
+  const jsxTagEnd = 59392; TokenType[TokenType["jsxTagEnd"] = jsxTagEnd] = "jsxTagEnd"; // jsxTagEnd
+  const typeParameterStart = 60928; TokenType[TokenType["typeParameterStart"] = typeParameterStart] = "typeParameterStart"; // typeParameterStart startsExpr
+  const nonNullAssertion = 61440; TokenType[TokenType["nonNullAssertion"] = nonNullAssertion] = "nonNullAssertion"; // nonNullAssertion
+  const _break = 62480; TokenType[TokenType["_break"] = _break] = "_break"; // break keyword
+  const _case = 63504; TokenType[TokenType["_case"] = _case] = "_case"; // case keyword
+  const _catch = 64528; TokenType[TokenType["_catch"] = _catch] = "_catch"; // catch keyword
+  const _continue = 65552; TokenType[TokenType["_continue"] = _continue] = "_continue"; // continue keyword
+  const _debugger = 66576; TokenType[TokenType["_debugger"] = _debugger] = "_debugger"; // debugger keyword
+  const _default = 67600; TokenType[TokenType["_default"] = _default] = "_default"; // default keyword
+  const _do = 68624; TokenType[TokenType["_do"] = _do] = "_do"; // do keyword
+  const _else = 69648; TokenType[TokenType["_else"] = _else] = "_else"; // else keyword
+  const _finally = 70672; TokenType[TokenType["_finally"] = _finally] = "_finally"; // finally keyword
+  const _for = 71696; TokenType[TokenType["_for"] = _for] = "_for"; // for keyword
+  const _function = 73232; TokenType[TokenType["_function"] = _function] = "_function"; // function keyword startsExpr
+  const _if = 73744; TokenType[TokenType["_if"] = _if] = "_if"; // if keyword
+  const _return = 74768; TokenType[TokenType["_return"] = _return] = "_return"; // return keyword
+  const _switch = 75792; TokenType[TokenType["_switch"] = _switch] = "_switch"; // switch keyword
+  const _throw = 77456; TokenType[TokenType["_throw"] = _throw] = "_throw"; // throw keyword prefix startsExpr
+  const _try = 77840; TokenType[TokenType["_try"] = _try] = "_try"; // try keyword
+  const _var = 78864; TokenType[TokenType["_var"] = _var] = "_var"; // var keyword
+  const _let = 79888; TokenType[TokenType["_let"] = _let] = "_let"; // let keyword
+  const _const = 80912; TokenType[TokenType["_const"] = _const] = "_const"; // const keyword
+  const _while = 81936; TokenType[TokenType["_while"] = _while] = "_while"; // while keyword
+  const _with = 82960; TokenType[TokenType["_with"] = _with] = "_with"; // with keyword
+  const _new = 84496; TokenType[TokenType["_new"] = _new] = "_new"; // new keyword startsExpr
+  const _this = 85520; TokenType[TokenType["_this"] = _this] = "_this"; // this keyword startsExpr
+  const _super = 86544; TokenType[TokenType["_super"] = _super] = "_super"; // super keyword startsExpr
+  const _class = 87568; TokenType[TokenType["_class"] = _class] = "_class"; // class keyword startsExpr
+  const _extends = 88080; TokenType[TokenType["_extends"] = _extends] = "_extends"; // extends keyword
+  const _export = 89104; TokenType[TokenType["_export"] = _export] = "_export"; // export keyword
+  const _import = 90640; TokenType[TokenType["_import"] = _import] = "_import"; // import keyword startsExpr
+  const _yield = 91664; TokenType[TokenType["_yield"] = _yield] = "_yield"; // yield keyword startsExpr
+  const _null = 92688; TokenType[TokenType["_null"] = _null] = "_null"; // null keyword startsExpr
+  const _true = 93712; TokenType[TokenType["_true"] = _true] = "_true"; // true keyword startsExpr
+  const _false = 94736; TokenType[TokenType["_false"] = _false] = "_false"; // false keyword startsExpr
+  const _in = 95256; TokenType[TokenType["_in"] = _in] = "_in"; // in prec:8 keyword
+  const _instanceof = 96280; TokenType[TokenType["_instanceof"] = _instanceof] = "_instanceof"; // instanceof prec:8 keyword
+  const _typeof = 97936; TokenType[TokenType["_typeof"] = _typeof] = "_typeof"; // typeof keyword prefix startsExpr
+  const _void = 98960; TokenType[TokenType["_void"] = _void] = "_void"; // void keyword prefix startsExpr
+  const _delete = 99984; TokenType[TokenType["_delete"] = _delete] = "_delete"; // delete keyword prefix startsExpr
+  const _async = 100880; TokenType[TokenType["_async"] = _async] = "_async"; // async keyword startsExpr
+  const _get = 101904; TokenType[TokenType["_get"] = _get] = "_get"; // get keyword startsExpr
+  const _set = 102928; TokenType[TokenType["_set"] = _set] = "_set"; // set keyword startsExpr
+  const _declare = 103952; TokenType[TokenType["_declare"] = _declare] = "_declare"; // declare keyword startsExpr
+  const _readonly = 104976; TokenType[TokenType["_readonly"] = _readonly] = "_readonly"; // readonly keyword startsExpr
+  const _abstract = 106000; TokenType[TokenType["_abstract"] = _abstract] = "_abstract"; // abstract keyword startsExpr
+  const _static = 107024; TokenType[TokenType["_static"] = _static] = "_static"; // static keyword startsExpr
+  const _public = 107536; TokenType[TokenType["_public"] = _public] = "_public"; // public keyword
+  const _private = 108560; TokenType[TokenType["_private"] = _private] = "_private"; // private keyword
+  const _protected = 109584; TokenType[TokenType["_protected"] = _protected] = "_protected"; // protected keyword
+  const _override = 110608; TokenType[TokenType["_override"] = _override] = "_override"; // override keyword
+  const _as = 112144; TokenType[TokenType["_as"] = _as] = "_as"; // as keyword startsExpr
+  const _enum = 113168; TokenType[TokenType["_enum"] = _enum] = "_enum"; // enum keyword startsExpr
+  const _type = 114192; TokenType[TokenType["_type"] = _type] = "_type"; // type keyword startsExpr
+  const _implements = 115216; TokenType[TokenType["_implements"] = _implements] = "_implements"; // implements keyword startsExpr
+})(TokenType || (TokenType = {}));
+export function formatTokenType(tokenType) {
+  switch (tokenType) {
+    case TokenType.num:
+      return "num";
+    case TokenType.bigint:
+      return "bigint";
+    case TokenType.decimal:
+      return "decimal";
+    case TokenType.regexp:
+      return "regexp";
+    case TokenType.string:
+      return "string";
+    case TokenType.name:
+      return "name";
+    case TokenType.eof:
+      return "eof";
+    case TokenType.bracketL:
+      return "[";
+    case TokenType.bracketR:
+      return "]";
+    case TokenType.braceL:
+      return "{";
+    case TokenType.braceBarL:
+      return "{|";
+    case TokenType.braceR:
+      return "}";
+    case TokenType.braceBarR:
+      return "|}";
+    case TokenType.parenL:
+      return "(";
+    case TokenType.parenR:
+      return ")";
+    case TokenType.comma:
+      return ",";
+    case TokenType.semi:
+      return ";";
+    case TokenType.colon:
+      return ":";
+    case TokenType.doubleColon:
+      return "::";
+    case TokenType.dot:
+      return ".";
+    case TokenType.question:
+      return "?";
+    case TokenType.questionDot:
+      return "?.";
+    case TokenType.arrow:
+      return "=>";
+    case TokenType.template:
+      return "template";
+    case TokenType.ellipsis:
+      return "...";
+    case TokenType.backQuote:
+      return "`";
+    case TokenType.dollarBraceL:
+      return "${";
+    case TokenType.at:
+      return "@";
+    case TokenType.hash:
+      return "#";
+    case TokenType.eq:
+      return "=";
+    case TokenType.assign:
+      return "_=";
+    case TokenType.preIncDec:
+      return "++/--";
+    case TokenType.postIncDec:
+      return "++/--";
+    case TokenType.bang:
+      return "!";
+    case TokenType.tilde:
+      return "~";
+    case TokenType.pipeline:
+      return "|>";
+    case TokenType.nullishCoalescing:
+      return "??";
+    case TokenType.logicalOR:
+      return "||";
+    case TokenType.logicalAND:
+      return "&&";
+    case TokenType.bitwiseOR:
+      return "|";
+    case TokenType.bitwiseXOR:
+      return "^";
+    case TokenType.bitwiseAND:
+      return "&";
+    case TokenType.equality:
+      return "==/!=";
+    case TokenType.lessThan:
+      return "<";
+    case TokenType.greaterThan:
+      return ">";
+    case TokenType.relationalOrEqual:
+      return "<=/>=";
+    case TokenType.bitShiftL:
+      return "<<";
+    case TokenType.bitShiftR:
+      return ">>/>>>";
+    case TokenType.plus:
+      return "+";
+    case TokenType.minus:
+      return "-";
+    case TokenType.modulo:
+      return "%";
+    case TokenType.star:
+      return "*";
+    case TokenType.slash:
+      return "/";
+    case TokenType.exponent:
+      return "**";
+    case TokenType.jsxName:
+      return "jsxName";
+    case TokenType.jsxText:
+      return "jsxText";
+    case TokenType.jsxEmptyText:
+      return "jsxEmptyText";
+    case TokenType.jsxTagStart:
+      return "jsxTagStart";
+    case TokenType.jsxTagEnd:
+      return "jsxTagEnd";
+    case TokenType.typeParameterStart:
+      return "typeParameterStart";
+    case TokenType.nonNullAssertion:
+      return "nonNullAssertion";
+    case TokenType._break:
+      return "break";
+    case TokenType._case:
+      return "case";
+    case TokenType._catch:
+      return "catch";
+    case TokenType._continue:
+      return "continue";
+    case TokenType._debugger:
+      return "debugger";
+    case TokenType._default:
+      return "default";
+    case TokenType._do:
+      return "do";
+    case TokenType._else:
+      return "else";
+    case TokenType._finally:
+      return "finally";
+    case TokenType._for:
+      return "for";
+    case TokenType._function:
+      return "function";
+    case TokenType._if:
+      return "if";
+    case TokenType._return:
+      return "return";
+    case TokenType._switch:
+      return "switch";
+    case TokenType._throw:
+      return "throw";
+    case TokenType._try:
+      return "try";
+    case TokenType._var:
+      return "var";
+    case TokenType._let:
+      return "let";
+    case TokenType._const:
+      return "const";
+    case TokenType._while:
+      return "while";
+    case TokenType._with:
+      return "with";
+    case TokenType._new:
+      return "new";
+    case TokenType._this:
+      return "this";
+    case TokenType._super:
+      return "super";
+    case TokenType._class:
+      return "class";
+    case TokenType._extends:
+      return "extends";
+    case TokenType._export:
+      return "export";
+    case TokenType._import:
+      return "import";
+    case TokenType._yield:
+      return "yield";
+    case TokenType._null:
+      return "null";
+    case TokenType._true:
+      return "true";
+    case TokenType._false:
+      return "false";
+    case TokenType._in:
+      return "in";
+    case TokenType._instanceof:
+      return "instanceof";
+    case TokenType._typeof:
+      return "typeof";
+    case TokenType._void:
+      return "void";
+    case TokenType._delete:
+      return "delete";
+    case TokenType._async:
+      return "async";
+    case TokenType._get:
+      return "get";
+    case TokenType._set:
+      return "set";
+    case TokenType._declare:
+      return "declare";
+    case TokenType._readonly:
+      return "readonly";
+    case TokenType._abstract:
+      return "abstract";
+    case TokenType._static:
+      return "static";
+    case TokenType._public:
+      return "public";
+    case TokenType._private:
+      return "private";
+    case TokenType._protected:
+      return "protected";
+    case TokenType._override:
+      return "override";
+    case TokenType._as:
+      return "as";
+    case TokenType._enum:
+      return "enum";
+    case TokenType._type:
+      return "type";
+    case TokenType._implements:
+      return "implements";
+    default:
+      return "";
+  }
 }
