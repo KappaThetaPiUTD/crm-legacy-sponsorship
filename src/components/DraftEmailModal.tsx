@@ -88,7 +88,7 @@ export default function DraftEmailModal() {
     <Modal
       wide
       title="Draft an email"
-      subtitle="Built from the company's history. Review and edit before you send. AI drafting is coming soon."
+      subtitle="Built from the company's history. Review and edit before you send."
       onClose={closeDraft}
       footer={
         <>
