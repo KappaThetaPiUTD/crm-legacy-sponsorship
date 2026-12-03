@@ -39,8 +39,19 @@ async function rows<T>(table: string, workspaceId: string): Promise<T[]> {
   }
 }
 
+// Joins any workspace this account's confirmed email was invited to. Errors are
+// ignored so sign-in still works before the invites migration is applied.
+async function acceptInvites() {
+  try {
+    await db().rpc('accept_workspace_invites')
+  } catch {
+    // Not fatal: the account simply joins nothing new.
+  }
+}
+
 // Returns null when the account has no workspace yet (onboarding needed).
 export async function loadCrm(): Promise<CrmRows | null> {
+  await acceptInvites()
   const { data: workspaces, error } = await db().from('workspaces').select('*').order('created_at').limit(1).returns<DbWorkspace[]>()
   if (error) throw error
   const workspace = workspaces[0]
@@ -60,6 +71,35 @@ export async function loadCrm(): Promise<CrmRows | null> {
 
 export async function createWorkspace(name: string, importExisting: boolean) {
   const { error } = await db().rpc('create_workspace', { p_name: name.trim(), p_import_existing: importExisting })
+  if (error) throw error
+}
+
+// ---- Email invites (owners only; enforced by row-level security) ----
+export type WorkspaceInvite = { id: string; email: string; created_at: string }
+
+export function normalizeEmail(email: string) {
+  return email.trim().toLowerCase()
+}
+
+export function isValidEmail(email: string) {
+  return email.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
+}
+
+export async function listInvites(workspaceId: string): Promise<WorkspaceInvite[]> {
+  const { data, error } = await db().from('workspace_invites').select('id, email, created_at')
+    .eq('workspace_id', workspaceId).order('created_at').returns<WorkspaceInvite[]>()
+  if (error) throw error
+  return data
+}
+
+export async function createInvite(workspaceId: string, email: string) {
+  const { error } = await db().from('workspace_invites').insert({ workspace_id: workspaceId, email: normalizeEmail(email) })
+  if (error?.code === '23505') throw new Error('That email has already been invited.')
+  if (error) throw error
+}
+
+export async function deleteInvite(id: string) {
+  const { error } = await db().from('workspace_invites').delete().eq('id', id)
   if (error) throw error
 }
 

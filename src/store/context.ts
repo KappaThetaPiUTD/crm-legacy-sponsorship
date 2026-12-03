@@ -47,6 +47,8 @@ export type StoreValue = {
   semester: Semester
   // True when signed in with a real account: changes are saved to Supabase.
   live: boolean
+  // The Supabase workspace id in live mode; undefined in demo mode.
+  workspaceId?: string
   syncError: string
   clearSyncError: () => void
   // UI

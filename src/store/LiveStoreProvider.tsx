@@ -151,6 +151,7 @@ export default function LiveStoreProvider({ userId, children }: { userId: string
     currentUser,
     semester: stats.semester,
     live: true,
+    workspaceId: crm.workspace.id,
     syncError,
     clearSyncError: () => setSyncError(''),
     addCompanyOpen,
