@@ -107,7 +107,7 @@ export default function Layout() {
             <p className="text-sm font-semibold text-white">Need a head start?</p>
             <p className="mt-1 text-xs text-slate-400">Generate a personalized sponsor email in seconds.</p>
             <button onClick={() => openDraft(null)} className="mt-3 text-xs font-medium text-green-400 hover:text-green-300">
-              Draft with AI →
+              Draft
             </button>
           </div>
           <div className="flex items-center gap-3 border-t border-white/10 px-2 pt-4">
