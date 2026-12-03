@@ -85,6 +85,13 @@ export function isValidEmail(email: string) {
   return email.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
 }
 
+// True when Supabase doesn't have the workspace_invites table yet.
+export function isMissingInvitesTable(error: unknown) {
+  if (!error || typeof error !== 'object') return false
+  const { code, message } = error as { code?: string; message?: string }
+  return code === 'PGRST205' || code === '42P01' || (typeof message === 'string' && message.includes('workspace_invites') && /could not find|does not exist/i.test(message))
+}
+
 export async function listInvites(workspaceId: string): Promise<WorkspaceInvite[]> {
   const { data, error } = await db().from('workspace_invites').select('id, email, created_at')
     .eq('workspace_id', workspaceId).order('created_at').returns<WorkspaceInvite[]>()

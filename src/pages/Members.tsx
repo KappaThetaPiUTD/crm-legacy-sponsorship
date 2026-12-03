@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Mail, UserPlus, X } from 'lucide-react'
 import { useStore } from '../store/context'
-import { createInvite, deleteInvite, isValidEmail, listInvites, normalizeEmail } from '../store/live'
+import { createInvite, deleteInvite, isMissingInvitesTable, isValidEmail, listInvites, normalizeEmail } from '../store/live'
 import type { WorkspaceInvite } from '../store/live'
 import { errorMessage } from '../lib/supabase'
 import { Field, Modal, PageHeader } from '../components/ui'
@@ -127,14 +127,28 @@ function EmailInvites({ workspaceId }: { workspaceId: string }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  // False until the invites table exists in Supabase (migration not applied yet).
+  const [available, setAvailable] = useState(true)
 
   useEffect(() => {
     let active = true
     listInvites(workspaceId)
       .then((rows) => { if (active) setInvites(rows) })
-      .catch((reason: unknown) => { if (active) setError(errorMessage(reason)) })
+      .catch((reason: unknown) => {
+        if (!active) return
+        if (isMissingInvitesTable(reason)) setAvailable(false)
+        else setError(errorMessage(reason))
+      })
     return () => { active = false }
   }, [workspaceId])
+
+  if (!available) {
+    return (
+      <p className="mb-4 rounded-lg bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
+        Adding people by email isn't turned on yet. It will appear here once the database update is applied.
+      </p>
+    )
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -150,7 +164,8 @@ function EmailInvites({ workspaceId }: { workspaceId: string }) {
       setEmail('')
       setNotice(`Added ${value}. They'll join automatically when they sign in or create an account with that email.`)
     } catch (reason) {
-      setError(errorMessage(reason))
+      if (isMissingInvitesTable(reason)) setAvailable(false)
+      else setError(errorMessage(reason))
     } finally {
       setBusy(false)
     }

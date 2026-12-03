@@ -7,7 +7,7 @@ const token = (user) => {
 }
 const session = (user) => ({ access_token: token(user), refresh_token: 'fake-refresh-token', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: 'bearer', user })
 
-async function mockSupabase(page, { role = 'owner' } = {}) {
+async function mockSupabase(page, { role = 'owner', missingTable = false } = {}) {
   let invites = [{ id: 'invite-1', email: 'waiting@utdallas.edu', created_at: '2026-12-01T00:00:00Z' }]
   const requests = []
   await page.route('https://evergreen-test.supabase.co/**', async (route) => {
@@ -24,6 +24,7 @@ async function mockSupabase(page, { role = 'owner' } = {}) {
     if (table === 'workspaces') return send([{ id: 'workspace-1', owner_id: owner.id, name: 'Kappa Theta Pi', initials: 'KT', type: 'Student organization', semester: 'Spring 2026', goal: 20000, legacy_snapshot: null }])
     if (table === 'workspace_members') return send([{ user_id: owner.id, role, profiles: { full_name: 'Owner' } }])
     if (table === 'workspace_invites') {
+      if (missingTable) return send({ code: 'PGRST205', message: "Could not find the table 'public.workspace_invites' in the schema cache" }, 404)
       if (method === 'POST') {
         if (invites.some((i) => i.email === payload.email)) return send({ code: '23505', message: 'duplicate key' }, 409)
         invites = [...invites, { id: `invite-${invites.length + 2}`, email: payload.email, created_at: '2026-12-02T00:00:00Z' }]
@@ -87,5 +88,14 @@ test('members who are not the owner do not see the email form', async ({ page })
   await mockSupabase(page, { role: 'member' })
   await signInAndOpenMembers(page)
   await expect(page.getByText('Only the workspace owner can add people.')).toBeVisible()
+  await expect(page.getByLabel('Email address')).toHaveCount(0)
+})
+
+test('before the database update, the page shows a calm note instead of a red error', async ({ page }) => {
+  await mockSupabase(page, { missingTable: true })
+  await signInAndOpenMembers(page)
+  await expect(page.getByText("Adding people by email isn't turned on yet.")).toBeVisible()
+  await expect(page.getByText('schema cache')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByLabel('Email address')).toHaveCount(0)
 })
