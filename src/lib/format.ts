@@ -81,7 +81,7 @@ export const tiers: { id: Tier; label: string }[] = [
 export const tierLabel = (t: Tier) => tiers.find((x) => x.id === t)?.label ?? 'Unknown'
 
 export const btnPrimary =
-  'inline-flex items-center justify-center gap-2 rounded-lg bg-[#0b1510] px-4 py-2 text-xs font-medium text-white hover:bg-black disabled:opacity-50'
+  'inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--color-sidebar)] px-4 py-2 text-xs font-medium text-white hover:bg-black disabled:opacity-50'
 export const btnSecondary =
   'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50'
 // inputBase has no width, for inputs sized by their layout; inputClass fills its container.

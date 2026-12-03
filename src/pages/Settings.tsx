@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Database, Download, RotateCcw } from 'lucide-react'
+import { Check, Database, Download, RotateCcw } from 'lucide-react'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { semesters as seedSemesters } from '../data/mock'
 import { useStore } from '../store/context'
 import { Card, Field, PageHeader } from '../components/ui'
+import { getTheme, setTheme, themes } from '../lib/theme'
+import type { ThemeId } from '../lib/theme'
 import { btnPrimary, btnSecondary, downloadCsv, fmtDate, inputClass, stageMeta, usd } from '../lib/format'
 
 export default function Settings() {
@@ -12,6 +14,7 @@ export default function Settings() {
   const [name, setName] = useState(data.orgName)
   const [goal, setGoalInput] = useState(String(semester.fundraisingGoal))
   const [saved, setSaved] = useState('')
+  const [theme, setThemeChoice] = useState<ThemeId>(getTheme)
   const [semesterName, setSemesterNameInput] = useState(semester.name)
   const [dates, setDates] = useState({ startsOn: semester.startsOn, endsOn: semester.endsOn })
   const datesValid = !!dates.startsOn && !!dates.endsOn && dates.endsOn >= dates.startsOn
@@ -83,6 +86,24 @@ export default function Settings() {
       {saved && <p role="status" className="mb-4 rounded-lg bg-green-50 px-4 py-2.5 text-xs font-medium text-green-800">{saved}</p>}
 
       <div className="space-y-4">
+        <Card title="Appearance" subtitle="Pick a color theme. It's saved in this browser.">
+          <div role="radiogroup" aria-label="Color theme" className="flex flex-wrap gap-3 px-5 pb-5">
+            {themes.map((t) => {
+              const selected = theme === t.id
+              return (
+                <button key={t.id} type="button" role="radio" aria-checked={selected}
+                  onClick={() => { setTheme(t.id); setThemeChoice(t.id); flash(`${t.name} theme on.`) }}
+                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm transition ${selected ? 'border-green-600 bg-green-50 font-medium text-green-800' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full" style={{ background: `linear-gradient(135deg, ${t.sidebar} 50%, ${t.swatch} 50%)` }}>
+                    {selected && <Check size={12} className="text-white" />}
+                  </span>
+                  {t.name}
+                </button>
+              )
+            })}
+          </div>
+        </Card>
+
         <Card title="Organization">
           <form onSubmit={saveOrg} className="flex items-end gap-3 px-5 pb-5">
             <div className="flex-1"><Field label="Name"><input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} /></Field></div>

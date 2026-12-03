@@ -63,7 +63,7 @@ export default function LiveStoreProvider({ userId, children }: { userId: string
         <p role="alert" className="text-sm text-red-700">{loadError}</p>
         <p className="text-sm text-slate-500">If this is a new Supabase project, apply the database migration in supabase/migrations first.</p>
         <div className="flex gap-4">
-          <button className="rounded-lg bg-[#0b1510] px-4 py-2 text-sm text-white" onClick={() => { setStatus('loading'); void loadCrm().then(apply).catch((r: unknown) => { setLoadError(errorMessage(r)); setStatus('error') }) }}>Retry</button>
+          <button className="rounded-lg bg-[var(--color-sidebar)] px-4 py-2 text-sm text-white" onClick={() => { setStatus('loading'); void loadCrm().then(apply).catch((r: unknown) => { setLoadError(errorMessage(r)); setStatus('error') }) }}>Retry</button>
           <button className="text-sm underline" onClick={() => void signOut()}>Sign out</button>
         </div>
       </main>
@@ -101,7 +101,7 @@ export default function LiveStoreProvider({ userId, children }: { userId: string
               <span>Import the existing sample data: companies, follow-ups, past sponsors and historical totals.</span>
             </label>
             {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
-            <button className="w-full rounded-xl bg-[#0b1510] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50" disabled={creating}>
+            <button className="w-full rounded-xl bg-[var(--color-sidebar)] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50" disabled={creating}>
               {creating ? 'Creating…' : 'Create workspace'}
             </button>
           </form>

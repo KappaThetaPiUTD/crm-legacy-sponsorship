@@ -88,7 +88,7 @@ export default function LoginPage({ mode = 'login' }: { mode?: Mode }) {
 
   return (
     <div className="flex min-h-screen bg-white">
-      <aside className="hidden w-[44%] flex-col justify-between bg-[#0b1510] p-12 text-white lg:flex">
+      <aside className="hidden w-[44%] flex-col justify-between bg-[var(--color-sidebar)] p-12 text-white lg:flex">
         <div className="flex items-center gap-2">
           <LogoMark className="text-green-500" size={28} />
           <span className="text-xl font-semibold">Evergreen</span>
@@ -141,7 +141,7 @@ export default function LoginPage({ mode = 'login' }: { mode?: Mode }) {
               {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
               {message && <div role="status" className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">{message}</div>}
               <button type="submit" disabled={busy || disabled}
-                className="w-full rounded-xl bg-[#0b1510] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50">
+                className="w-full rounded-xl bg-[var(--color-sidebar)] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50">
                 {busy ? 'Please wait…' : { login: 'Sign in', signup: 'Create account', forgot: 'Send reset link', reset: 'Save password' }[mode]}
               </button>
             </form>

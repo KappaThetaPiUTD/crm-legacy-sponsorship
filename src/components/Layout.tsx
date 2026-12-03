@@ -22,7 +22,7 @@ function NavItem({ to, label, icon: Icon, count }: { to: string; label: string; 
       className={({ isActive }) =>
         `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
           isActive
-            ? 'bg-[#16301f] text-white border-l-2 border-green-500'
+            ? 'bg-[var(--color-sidebar-active)] text-white border-l-2 border-green-500'
             : 'text-slate-300 hover:bg-white/5 hover:text-white'
         }`
       }
@@ -72,7 +72,7 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen bg-white text-slate-900">
-      <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-y-auto bg-[#0b1510] px-4 py-6">
+      <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-y-auto bg-[var(--color-sidebar)] px-4 py-6">
         <Link to="/" className="mb-6 flex items-center gap-2 px-2 text-white">
           <LogoMark className="text-green-500" size={26} />
           <span className="text-xl font-semibold">Evergreen</span>

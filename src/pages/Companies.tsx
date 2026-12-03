@@ -67,7 +67,7 @@ export default function Companies() {
             key={f.id}
             onClick={() => setParams(f.id === 'all' ? {} : { filter: f.id })}
             className={`rounded-full px-3 py-1.5 text-xs font-medium ${
-              filter === f.id ? 'bg-[#0b1510] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              filter === f.id ? 'bg-[var(--color-sidebar)] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
             {f.label}
